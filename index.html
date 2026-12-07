@@ -867,14 +867,14 @@ VIEWS.job={nav:'jobs',render(main,arg){
    <h1>Job ${esc(j.code)} · ${esc(j.type||'')}</h1><p>${pill(j.status)} ${j.inv?'<span class="pill st-done">Invoiced '+esc(j.invDate?fmtD(j.invDate):'(date not recorded)')+'</span>':''} ${j.prio?'<span class="pill st-bad">High priority</span>':''}${oldPill(j)}</p></div>
    <div class="acts">${next.map((a,i)=>`<button class="btn ${i?'':'pri'}" data-a="${esc(a.k)}">${esc(a.t)}</button>`).join('')}
     <button class="btn" data-a="edit">Edit Job</button><button class="btn" data-a="more">More…</button></div></div>
-  ${j.legacy?`<div class="banner">From the old Access system: ${esc(j.desc||'')}.${j.dupEra?' Old-system entries from 2019 on are the same work as the Verizon jobs, so this one is not added to revenue reports.':''}</div>`:''}
+  ${j.legacy?`<div class="banner">From the old Access system: ${esc(oldDesc(j))}.${j.dupEra?' Old-system entries from 2019 on are the same work as the Verizon jobs, so this one is not added to revenue reports.':''}${j.unc==='year'?' Only the year was typed for this entry, and most of those were estimates, so it is not counted in revenue. If this job was done and paid, count it.':''}${j.wasUnc?' Counted in revenue by hand.':''}${Store.canEdit&&j.unc==='year'?' <button class="btn sm" data-a="countit">This job was done – count it</button>':''}${Store.canEdit&&j.wasUnc?' <button class="btn sm" data-a="uncount">Stop counting it</button>':''}</div>`:''}
   <div class="grid g3" style="margin-bottom:16px">
    <div class="panel"><div class="sec">Client &amp; Location</div><dl class="kv">${kv('Client',j.cname)}${kv('Site',j.site)}${kv('Address',addr(j))}${kv('Contact',j.contact)}${kv('Phone',j.phone)}${kv('Mobile',j.mobile)}${kv('Email',j.email)}</dl>
     <p class="small"><a href="${esc(mapUrl(j))}" target="_blank" rel="noopener">Open in Maps</a>${j.phone||j.mobile?` · Call <a href="tel:${esc((j.mobile||j.phone).replace(/[^\d+]/g,''))}">${esc(j.mobile||j.phone)}</a>`:''}</p></div>
    <div class="panel"><div class="sec">Schedule</div><dl class="kv">${kv('Fieldworker',j.fw||(j.legacy?'':'Unassigned'))}${kv(j.legacy?'Service date':'Start',j.legacy?oldDate(j):fmtDT(j.start))}${j.legacy?'':kv('Finish',fmtDT(j.finish))}${kv('Actual start',fmtDT(j.astart))}${kv('Actual finish',fmtDT(j.afin))}${j.legacy?'':kv('Created',fmtDT(j.created))}${j.followOf?`<dt>Follow-up of</dt><dd><a href="#job-${esc(hashCode(j.followOf))}">Job ${esc(j.followOf)}</a></dd>`:''}</dl></div>
    <div class="panel"><div class="sec">Job Custom Fields</div><dl class="kv">${kv('OK without call/appt',j.okNoAppt)}${kv('Text or called',j.contacted)}${kv('Not reached / msg left',fmtDT(j.notReached))}${kv('Looked at',j.lookedAt)}${kv('Proposal sent',j.propSent)}${kv('Square footage',j.sqft?j.sqft.toLocaleString()+' sq ft':null)}${kv('Additional details',j.add)}</dl>${[j.okNoAppt,j.contacted,j.notReached,j.lookedAt,j.propSent,j.sqft,j.add].some(Boolean)?'':'<p class="muted small">None recorded. Use Edit Job to fill them in.</p>'}</div></div>
   <div class="grid g2" style="margin-bottom:16px">
-   <div class="panel"><div class="sec">Job Details</div><dl class="kv">${kv('Job type',j.type)}${kv('Description',j.desc)}${kv('Special instructions',j.si)}${kv('Notes',j.notes)}</dl>
+   <div class="panel"><div class="sec">Job Details</div><dl class="kv">${kv('Job type',j.type)}${kv('Description',j.legacy?oldDesc(j):j.desc)}${kv('Special instructions',j.si)}${kv('Notes',j.notes)}</dl>
     <label style="display:block;margin-top:10px"><b>Completion notes</b><textarea id="cn">${esc(j.cn)}</textarea></label><p><button class="btn sm" id="savecn">Save notes</button></p></div>
    <div class="panel"><div class="sec">Items &amp; Pricing</div><div id="items"></div></div></div>
   <div class="grid g2">
@@ -904,6 +904,9 @@ async function jobAction(code,a,btn){
     if(!await confirmBox('Create invoice',`Invoice ${j.cname} for ${money(jobTotal(j))}? The job will be marked Completed.`,'Create Invoice'))return;
     j.inv=true;j.invDate=nowTS();setStatus(j,'Completed');await saveRecord('jobs',j);toast('Invoice created');pdfDoc(D.jobs.get(code),'invoice');return;}
   if(a==='invpdf')return pdfDoc(j,'invoice');
+  /* old-system entry with only a year typed: counted in revenue only when someone confirms the job was done */
+  if(a==='countit'&&j.unc&&j.start){j.wasUnc=j.unc;delete j.unc;j.inv=true;j.invDate=j.start;await saveRecord('jobs',j,'counted in revenue');toast(`Counted in ${j.start.slice(0,4)} revenue (under "Month not recorded")`);return;}
+  if(a==='uncount'&&j.wasUnc){j.unc=j.wasUnc;delete j.wasUnc;delete j.inv;delete j.invDate;await saveRecord('jobs',j,'not counted');toast('No longer counted in revenue');return;}
   if(a==='more'){
     const m=openModal(`<div class="mh"><h2>Job ${esc(code)}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="mb grid" style="gap:8px">
       <button class="btn" data-m="proposal">Proposal PDF</button><button class="btn" data-m="follow">Create follow-up job (2ND CALL)</button><button class="btn" data-m="dup">Duplicate job</button>
@@ -938,6 +941,9 @@ function itemsEditor(host,code){
     $('#save',host).onclick=async()=>{const r=D.jobs.get(code);r.items=items.filter(i=>i.n).map(i=>({n:i.n,q:i.q??1,p:i.p??0,c:i.c??undefined}));await saveRecord('jobs',r);toast('Items saved');};
   };draw();
 }
+
+/* old-system note without the 'may have been an estimate' line once a year-only entry is explained/counted elsewhere */
+function oldDesc(j){return (j.desc||'').replace(j.unc==='year'||j.wasUnc==='year'?'; no service date, so it may have been an estimate; not counted in revenue':'\u0000','');}
 
 /* ===== Scheduler: week board by fieldworker ===== */
 const schedState={week:null};
@@ -1147,7 +1153,7 @@ VIEWS.reports={render(main,arg){
           {k:'code',t:'Job',v:j=>j.code},
           {k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname||'')}</b><br><span class="muted small">${esc(addr(j))}</span>`},
           {k:'type',t:'Job type',v:j=>j.type||''},
-          {k:'src',t:sel==='unc'?'Why not counted':'Source',v:j=>j.unc?{year:'Only the year typed',nodate:'No date',double:'Typed twice'}[j.unc]:j.legacy?'Old system':'Verizon / this app'},
+          {k:'src',t:sel==='unc'?'Why not counted':'Source',v:j=>j.unc?{year:'Only the year typed',nodate:'No date',double:'Typed twice'}[j.unc]:j.wasUnc?'Old system (counted by hand)':j.legacy?'Old system':'Verizon / this app'},
           {k:'tot',t:'Amount',v:j=>money(jobTotal(j)),sv:j=>jobTotal(j),n:1}]});
         $('#dclose').onclick=()=>{repState.month=null;route(true);};
       }
