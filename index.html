@@ -241,6 +241,9 @@ function parseCSV(text){
 }
 function toCSV(rows){return rows.map(r=>r.map(v=>{const s=String(v??'');return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\r\n');}
 
+/* exporting data out of the app (CSV files, full backups) is for admins only on the standalone site */
+function canExport(){return Store.backend==='supabase'?!!Store.isAdmin:!!Store.canEdit;}
+function exportBlocked(){if(canExport())return false;toast('Only an admin can export or download data.');return true;}
 /* downloads: platform capability, or a plain link when testing outside claude.ai */
 async function saveFile(filename,data){
   const dl=await capUse('downloads');
@@ -729,7 +732,7 @@ function banners(){
   let h='';
   if(Store.backend==='supabase'&&!D.jobs.size)h+=`<div class="banner warn"><b>No records yet.</b> ${Store.canEdit?'Go to <a href="#import">Import</a> and upload the file <b>Phillips Paving initial data.json</b> to load the 8 years of history.':'The office has not loaded the records yet.'}</div>`;
   if(Store.mode==='local')h+=`<div class="banner warn"><b>Not connected to the shared database.</b> Changes are kept in this browser only. Open this page from its claude.ai link while signed in to share data with everyone.</div>`;
-  if(Store.mode==='shared'&&Store.canEdit){const lb=D.meta.lastBackup;const age=lb?Math.floor((pdate(todayStr())-pdate(lb))/864e5):null;
+  if(Store.mode==='shared'&&canExport()){const lb=D.meta.lastBackup;const age=lb?Math.floor((pdate(todayStr())-pdate(lb))/864e5):null;
     if(age==null||age>=7)h+=`<div class="banner warn">${lb?`Last full backup was ${age} days ago.`:'No full backup downloaded yet.'} <a href="#import">Download a backup</a> (takes a few seconds).</div>`;}
   return h;
 }
@@ -737,7 +740,7 @@ function banners(){
 /* ===== Clients ===== */
 const clientsState={q:'',sort:'code',dir:-1,page:0,show:'all'};
 VIEWS.clients={render(main){
-  main.innerHTML=`<div class="head"><div><h1>Clients</h1><p>${D.clients.size.toLocaleString()} clients</p></div><div class="acts"><button class="btn pri" id="nc">Create a Client</button><button class="btn" id="exp">Export CSV</button></div></div>
+  main.innerHTML=`<div class="head"><div><h1>Clients</h1><p>${D.clients.size.toLocaleString()} clients</p></div><div class="acts"><button class="btn pri" id="nc">Create a Client</button>${canExport()?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
    <div class="filters"><input class="search" id="q" placeholder="Search name, address, phone, email or code" value="${esc(clientsState.q)}" style="max-width:420px;flex:2 1 260px">
    <select id="show">${opts([{v:'all',t:'All clients'},{v:'active',t:'Active only'},{v:'dups',t:'Possible duplicates'},{v:'seal',t:'Have a seal price'},{v:'nojobs',t:'No jobs yet'},{v:'old',t:'Old system (Access) only'},{v:'new',t:'Without old-system-only clients'}],clientsState.show)}</select></div>${D.legacy.loaded?'':(D.legacy.loading?'<p class="muted small">Loading the old-system clients (2000–2024)…</p>':'')}<div id="tbl"></div>`;
   const draw=()=>{
@@ -759,7 +762,7 @@ VIEWS.clients={render(main){
   const qi=$('#q');qi.oninput=debounce(()=>{clientsState.q=qi.value;clientsState.page=0;draw();},200);
   $('#show').onchange=e=>{clientsState.show=e.target.value;clientsState.page=0;draw();};
   $('#nc').onclick=()=>clientForm(null);
-  $('#exp').onclick=()=>exportClientsCSV();
+  if($('#exp'))$('#exp').onclick=()=>exportClientsCSV();
   draw();
 }};
 
@@ -803,7 +806,7 @@ const jobsState={q:'',status:'',type:'',fw:'',from:'',to:'',show:'all',sort:'sta
 VIEWS.jobs={render(main){
   const C=cfg();
   const types=[...new Set([...C.jobTypes.map(t=>t.n),...(D.legacy.loaded?D.legacy.jobs.map(j=>j.type):[])])];
-  main.innerHTML=`<div class="head"><div><h1>Jobs</h1><p id="cnt"></p></div><div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="exp">Export CSV</button></div></div>
+  main.innerHTML=`<div class="head"><div><h1>Jobs</h1><p id="cnt"></p></div><div class="acts"><button class="btn pri" id="nj">Create a Job</button>${canExport()?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
   <div class="filters"><input id="q" placeholder="Search client, address, job number, notes" value="${esc(jobsState.q)}" style="flex:2 1 240px;max-width:380px">
    <select id="show">${opts([{v:'all',t:'All jobs'},{v:'active',t:'Active (not finished)'},{v:'toinv',t:'Finished, not invoiced'},{v:'inv',t:'Invoiced'},{v:'old',t:'Old system (Access) only'},{v:'new',t:'Without old-system jobs'}],jobsState.show)}</select>
    <select id="status">${opts(C.statuses.map(s=>s.n),jobsState.status,'Any status')}</select>
@@ -820,7 +823,7 @@ VIEWS.jobs={render(main){
   $('#q').oninput=debounce(e=>{jobsState.q=$('#q').value;jobsState.page=0;draw();},200);
   ['show','status','type','fw','from','to'].forEach(k=>bind(k,k));
   $('#clr').onclick=()=>{Object.assign(jobsState,{q:'',status:'',type:'',fw:'',from:'',to:'',show:'all',page:0});route(false);};
-  $('#nj').onclick=()=>jobForm(null);$('#exp').onclick=()=>exportJobsCSV(filteredJobs());
+  $('#nj').onclick=()=>jobForm(null);if($('#exp'))$('#exp').onclick=()=>exportJobsCSV(filteredJobs());
   draw();
 }};
 function filteredJobs(){
@@ -1129,20 +1132,21 @@ VIEWS.reports={render(main,arg){
      <div class="panel"><h2>Recent status changes</h2>${ev.length?`<div class="tw" style="margin-top:8px"><table><tbody>${ev.slice(0,150).map(h=>`<tr class="click" data-j="${esc(h.code)}"><td class="nowrap">${esc(fmtDT(h.at))}</td><td>${esc(h.cname)}<br><span class="muted small">Job ${esc(h.code)}</span></td><td>${pill(h.s)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Status changes made in this system appear here.</p>'}</div></div>`;
     csv=[['When','Job','Client','From','To','Note'],...ev.map(h=>[h.at,h.code,h.cname,h.from||'',h.s,h.note||''])];
   }
-  main.innerHTML=`<div class="head"><div><h1>Reports</h1><p>${esc(tabs[tab]||'')}</p></div><div class="acts"><select id="yr" style="width:auto">${opts([{v:'all',t:'All years'},...years],Y)}</select>${csv?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
+  main.innerHTML=`<div class="head"><div><h1>Reports</h1><p>${esc(tabs[tab]||'')}</p></div><div class="acts"><select id="yr" style="width:auto">${opts([{v:'all',t:'All years'},...years],Y)}</select>${csv&&canExport()?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
    <div class="tabs">${Object.entries(tabs).map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${esc(t)}</button>`).join('')}</div>${body}`;
   $$('[data-t]',main).forEach(b=>b.onclick=()=>go('reports-'+b.dataset.t));
   $('#yr').onchange=e=>{repState.year=e.target.value;route(false);};
   $$('[data-j]',main).forEach(r=>r.onclick=()=>go('job-'+hashCode(r.dataset.j)));
-  if(csv)$('#exp').onclick=()=>saveFile(`Report ${tabs[tab]} ${Y}.csv`,toCSV(csv));
+  if(csv&&$('#exp'))$('#exp').onclick=()=>!exportBlocked()&&saveFile(`Report ${tabs[tab]} ${Y}.csv`,toCSV(csv));
 }};
 
 /* ===== exports and backups ===== */
 const CLIENT_COLS=[['Client Code','code'],['Client Name','name'],['Customer Type','ctype'],['Street 1','s1'],['Street 2','s2'],['City','city'],['State','state'],['ZIP','zip'],['Phone','phone'],['Mobile','mobile'],['Fax','fax'],['Email','email'],['Account Type','acct'],['Contact Method','comm'],['Heard About Us','ref'],['Notes','notes'],['Square Footage','sqft'],['Seal Price','seal'],['Crackfill Price','cf'],['Installation Date','inst'],['Created','created'],['Updated','updated']];
 const JOB_COLS=[['Job Code','code'],['Client Code','client'],['Client Name','cname'],['Site','site'],['Street 1','s1'],['Street 2','s2'],['City','city'],['State','state'],['ZIP','zip'],['Job Type','type'],['Status','status'],['Fieldworker','fw'],['Start','start'],['Finish','finish'],['Actual Start','astart'],['Actual Finish','afin'],['Created','created'],['Invoiced','inv'],['Invoice Date','invDate'],['Phone','phone'],['Mobile','mobile'],['Email','email'],['Description','desc'],['Special Instructions','si'],['Completion Notes','cn'],['Notes','notes'],['Additional Details','add'],['OK Without Appointment','okNoAppt'],['Text or Called','contacted'],['Not Reached','notReached'],['Looked At','lookedAt'],['Proposal Sent','propSent'],['Square Footage','sqft']];
-function exportClientsCSV(){const rows=[...D.clients.values()];saveFile(`Clients ${todayStr()}.csv`,toCSV([[...CLIENT_COLS.map(c=>c[0]),'Contacts'],...rows.map(c=>[...CLIENT_COLS.map(([,k])=>c[k]??''),(c.contacts||[]).map(x=>[x.f,x.l,x.p,x.m,x.e].filter(Boolean).join(' ')).join(' | ')])]));}
-function exportJobsCSV(rows){rows=rows||[...D.jobs.values()];saveFile(`Jobs ${todayStr()}.csv`,toCSV([[...JOB_COLS.map(c=>c[0]),'Items','Total'],...rows.map(j=>[...JOB_COLS.map(([,k])=>j[k]??''),(j.items||[]).map(i=>`${i.n} x${i.q??1} @ ${i.p}`).join(' | '),jobTotal(j).toFixed(2)])]));}
+function exportClientsCSV(){if(exportBlocked())return;const rows=[...D.clients.values()];saveFile(`Clients ${todayStr()}.csv`,toCSV([[...CLIENT_COLS.map(c=>c[0]),'Contacts'],...rows.map(c=>[...CLIENT_COLS.map(([,k])=>c[k]??''),(c.contacts||[]).map(x=>[x.f,x.l,x.p,x.m,x.e].filter(Boolean).join(' ')).join(' | ')])]));}
+function exportJobsCSV(rows){if(exportBlocked())return;rows=rows||[...D.jobs.values()];saveFile(`Jobs ${todayStr()}.csv`,toCSV([[...JOB_COLS.map(c=>c[0]),'Items','Total'],...rows.map(j=>[...JOB_COLS.map(([,k])=>j[k]??''),(j.items||[]).map(i=>`${i.n} x${i.q??1} @ ${i.p}`).join(' | '),jobTotal(j).toFixed(2)])]));}
 async function fullBackup(){
+  if(exportBlocked())return;
   toast('Preparing backup…');
   let files=[];try{files=await Store.list('files');}catch(e){}
   /* old Access records live in their own file; only ones changed here are part of the backup */
@@ -1234,8 +1238,8 @@ VIEWS.import={render(main){
     <div class="drop" id="dr2"><p><b>Drop ZIPs or files here</b> or</p><label class="btn">Choose files<input type="file" id="f2" multiple accept=".zip,image/*,.heic,.pdf,.csv,video/mp4" hidden></label></div>
     <div id="r2"></div><p class="small muted" id="usage"></p></div></div>
   <div class="panel"><h2>3 · Backup</h2><p class="small">Downloads every client, job, line item, setting and file link to one .json file you can keep on a drive or Google Drive, and import here to restore. ${D.meta.lastBackup?'Last backup: '+esc(fmtD(D.meta.lastBackup))+'.':'No backup yet.'}</p>
-   <div class="acts"><button class="btn pri" id="bk" ${admin?'':'disabled'}>Download full backup</button><button class="btn" id="ec">Clients CSV</button><button class="btn" id="ej">Jobs CSV</button></div></div>`;
-  $('#bk').onclick=fullBackup;$('#ec').onclick=exportClientsCSV;$('#ej').onclick=()=>exportJobsCSV();
+   ${canExport()?'<div class="acts"><button class="btn pri" id="bk">Download full backup</button><button class="btn" id="ec">Clients CSV</button><button class="btn" id="ej">Jobs CSV</button></div>':'<p class="muted small">Only an admin can download backups or export data.</p>'}</div>`;
+  if(canExport()){$('#bk').onclick=fullBackup;$('#ec').onclick=exportClientsCSV;$('#ej').onclick=()=>exportJobsCSV();}
   const wire=(dr,inp,fn)=>{const d=$(dr),i=$(inp);i.onchange=()=>{fn([...i.files]);i.value='';};
     d.ondragover=e=>{e.preventDefault();d.classList.add('over');};d.ondragleave=()=>d.classList.remove('over');d.ondrop=e=>{e.preventDefault();d.classList.remove('over');fn([...e.dataTransfer.files]);};};
   wire('#dr1','#f1',readRecordFiles);wire('#dr2','#f2',readMediaFiles);
@@ -1557,7 +1561,7 @@ async function teamPanel(host){
   if(Store.backend!=='supabase'){host.innerHTML='<p class="muted">Team accounts apply to the standalone website.</p>';return;}
   const {data,error}=await SB.client.from('profiles').select('*').order('created_at');
   if(error){host.innerHTML=`<p class="muted">${esc(error.message)}</p>`;return;}
-  const roles=[{v:'pending',t:'Waiting for approval (no access)'},{v:'field',t:'Field (jobs and clients)'},{v:'office',t:'Office (plus import and backup)'},{v:'admin',t:'Admin (plus settings and team)'}];
+  const roles=[{v:'pending',t:'Waiting for approval (no access)'},{v:'field',t:'Field (jobs and clients)'},{v:'office',t:'Office (plus import)'},{v:'admin',t:'Admin (plus settings, team, exports and backups)'}];
   host.innerHTML=`<p class="muted">New people sign up on the login page, then appear here. Choose their access and, for estimators and crews, which fieldworker they are.</p>
    <div class="tw"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Fieldworker</th><th></th></tr></thead><tbody>${data.map(p=>`<tr><td>${esc(p.name||'')}</td><td>${esc(p.email||'')}</td>
    <td><select data-r="${esc(p.id)}" ${Store.isAdmin&&p.id!==Store.uid?'':'disabled'}>${opts(roles,p.role)}</select></td>

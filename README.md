@@ -12,7 +12,7 @@ This repository holds **only the app's code**. Customer records live in the comp
 ## Accounts and access
 - The first person to sign up becomes **Admin**.
 - Everyone after that signs up on the login page and waits until an Admin approves them in **Settings → Team** as Field, Office or Admin.
-- Field: jobs, clients, field screen, photos. Office: also import and backups. Admin: also settings and team.
+- Field: jobs, clients, field screen, photos. Office: also import. Admin: also settings, team, and the only role that can export data (CSV exports and full backups).
 
 ## Backups
 - In the app: **Import → Download full backup** (one .json file with everything). Do this weekly and keep a copy off the computer.
