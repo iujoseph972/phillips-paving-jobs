@@ -867,7 +867,7 @@ VIEWS.job={nav:'jobs',render(main,arg){
    <h1>Job ${esc(j.code)} · ${esc(j.type||'')}</h1><p>${pill(j.status)} ${j.inv?'<span class="pill st-done">Invoiced '+esc(j.invDate?fmtD(j.invDate):'(date not recorded)')+'</span>':''} ${j.prio?'<span class="pill st-bad">High priority</span>':''}${oldPill(j)}</p></div>
    <div class="acts">${next.map((a,i)=>`<button class="btn ${i?'':'pri'}" data-a="${esc(a.k)}">${esc(a.t)}</button>`).join('')}
     <button class="btn" data-a="edit">Edit Job</button><button class="btn" data-a="more">More…</button></div></div>
-  ${j.legacy?`<div class="banner">From the old Access system: ${esc(oldDesc(j))}.${j.dupEra?' Old-system entries from 2019 on are the same work as the Verizon jobs, so this one is not added to revenue reports.':''}${j.unc==='year'?' Only the year was typed for this entry, and most of those were estimates, so it is not counted in revenue. If this job was done and paid, count it.':''}${j.wasUnc?' Counted in revenue by hand.':''}${Store.canEdit&&j.unc==='year'?' <button class="btn sm" data-a="countit">This job was done – count it</button>':''}${Store.canEdit&&j.wasUnc?' <button class="btn sm" data-a="uncount">Stop counting it</button>':''}</div>`:''}
+  ${j.legacy?`<div class="banner">From the old Access system: ${esc(oldDesc(j))}.${j.dupEra?' Old-system entries from 2019 on are the same work as the Verizon jobs, so this one is not added to revenue reports.':''}${j.tw?` Typed in around ${twText(j)}.`:''}${uncCountable(j)?` ${j.unc==='year'?'Only the year was typed':'No date was typed'} for this entry, and most of those were estimates, so it is not counted in revenue. If this job was done and paid, count it.`:''}${j.wasUnc?` Counted in ${(j.invDate||'').slice(0,4)} revenue by hand.`:''}${Store.canEdit&&uncCountable(j)?' <button class="btn sm" data-a="countit">This job was done – count it</button>':''}${Store.canEdit&&j.wasUnc?' <button class="btn sm" data-a="uncount">Stop counting it</button>':''}</div>`:''}
   <div class="grid g3" style="margin-bottom:16px">
    <div class="panel"><div class="sec">Client &amp; Location</div><dl class="kv">${kv('Client',j.cname)}${kv('Site',j.site)}${kv('Address',addr(j))}${kv('Contact',j.contact)}${kv('Phone',j.phone)}${kv('Mobile',j.mobile)}${kv('Email',j.email)}</dl>
     <p class="small"><a href="${esc(mapUrl(j))}" target="_blank" rel="noopener">Open in Maps</a>${j.phone||j.mobile?` · Call <a href="tel:${esc((j.mobile||j.phone).replace(/[^\d+]/g,''))}">${esc(j.mobile||j.phone)}</a>`:''}</p></div>
@@ -905,8 +905,10 @@ async function jobAction(code,a,btn){
     j.inv=true;j.invDate=nowTS();setStatus(j,'Completed');await saveRecord('jobs',j);toast('Invoice created');pdfDoc(D.jobs.get(code),'invoice');return;}
   if(a==='invpdf')return pdfDoc(j,'invoice');
   /* old-system entry with only a year typed: counted in revenue only when someone confirms the job was done */
-  if(a==='countit'&&j.unc&&j.start){j.wasUnc=j.unc;delete j.unc;j.inv=true;j.invDate=j.start;await saveRecord('jobs',j,'counted in revenue');toast(`Counted in ${j.start.slice(0,4)} revenue (under "Month not recorded")`);return;}
-  if(a==='uncount'&&j.wasUnc){j.unc=j.wasUnc;delete j.wasUnc;delete j.inv;delete j.invDate;await saveRecord('jobs',j,'not counted');toast('No longer counted in revenue');return;}
+  if(a==='countit'&&uncCountable(j)){j.wasUnc=j.unc;delete j.unc;j.inv=true;
+    if(j.start)j.invDate=j.start;else{j.invDate=j.tw.slice(0,4)+'-01-01T00:00';j.yearOnly=1;j.estYear=1;}  /* undated: the year it was typed in */
+    await saveRecord('jobs',j,'counted in revenue');toast(`Counted in ${j.invDate.slice(0,4)} revenue (under "Month not recorded")`);return;}
+  if(a==='uncount'&&j.wasUnc){j.unc=j.wasUnc;delete j.wasUnc;delete j.inv;delete j.invDate;if(j.estYear){delete j.yearOnly;delete j.estYear;}await saveRecord('jobs',j,'not counted');toast('No longer counted in revenue');return;}
   if(a==='more'){
     const m=openModal(`<div class="mh"><h2>Job ${esc(code)}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="mb grid" style="gap:8px">
       <button class="btn" data-m="proposal">Proposal PDF</button><button class="btn" data-m="follow">Create follow-up job (2ND CALL)</button><button class="btn" data-m="dup">Duplicate job</button>
@@ -943,7 +945,10 @@ function itemsEditor(host,code){
 }
 
 /* old-system note without the 'may have been an estimate' line once a year-only entry is explained/counted elsewhere */
-function oldDesc(j){return (j.desc||'').replace(j.unc==='year'||j.wasUnc==='year'?'; no service date, so it may have been an estimate; not counted in revenue':'\u0000','');}
+function oldDesc(j){return (j.desc||'').replace(j.unc==='year'||j.unc==='nodate'||j.wasUnc?'; no service date, so it may have been an estimate; not counted in revenue':'\u0000','');}
+function twText(j){return j.tw?MON[+j.tw.slice(5,7)-1]+' '+j.tw.slice(0,4):'';}
+/* an old entry with only a year (before 2019), or with no date but typed in before 2019, can be counted by hand */
+function uncCountable(j){return j.unc==='year'||(j.unc==='nodate'&&j.tw&&j.tw<'2019');}
 
 /* ===== Scheduler: week board by fieldworker ===== */
 const schedState={week:null};
@@ -1125,7 +1130,8 @@ VIEWS.reports={render(main,arg){
     const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=j.invDate||j.created||'';if(!inY(k))continue;const m=keyOf(j);const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
     const keys=Y==='all'?[...byM.keys()].filter(k=>k!=='nodate').sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);
     /* old-system entries shown but not counted (only a year typed / no date / double entry): own row, never in the total */
-    const unc=jobs.filter(j=>j.unc&&(Y==='all'||(j.start||'').slice(0,4)===Y));
+    const uncY=j=>j.start?j.start.slice(0,4):(j.tw||'').slice(0,4);  /* undated: the year it was typed in */
+    const unc=jobs.filter(j=>j.unc&&(Y==='all'?true:uncY(j)===Y&&Y<'2019'));
     if(unc.length)byM.set('unc',{n:unc.length,v:unc.reduce((s,j)=>s+jobTotal(j),0)});
     const extra=Y==='all'?(byM.get('nodate')?['nodate']:[]):(byM.get('nomonth')?['nomonth']:[]);
     const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
@@ -1136,8 +1142,8 @@ VIEWS.reports={render(main,arg){
     body=`<div class="panel" style="margin-bottom:16px"><h2>${moneyK(tot)} invoiced ${Y==='all'?'in all years':'in '+Y}</h2>
       <p class="muted small" style="margin:2px 0 0">${Y==='all'?'Click a year to see its months.':'Click a month to see its jobs.'}</p>
       <div class="bars${sel?' picked':''}">${keys.map(k=>{const r=byM.get(k)||{v:0,n:0};return `<button type="button" class="b${k===sel?' sel':''}" data-m="${esc(k)}" title="${esc(long(k)+': '+money(Math.round(r.v))+' · '+r.n+' jobs')}" aria-label="${esc(long(k)+', '+money(Math.round(r.v)))}"><em>${r.v?moneyK(r.v):''}</em><i style="height:${(r.v/mx*100).toFixed(1)}%"></i><span>${esc(short(k))}</span></button>`;}).join('')}</div></div>
-     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr class="${r.n?'click':''}${k===sel?' on':''}" ${r.n?`data-m="${esc(k)}"`:''}><td>${esc(long(k))}${k==='nomonth'?' <span class="muted small">(old system: only the year was typed)</span>':''}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}${unc.length?`<tr class="click muted${sel==='unc'?' on':''}" data-m="unc"><td>Not counted <span class="small">(old system: no full date or typed twice; mostly estimates)</span></td><td class="n">${unc.length}</td><td class="n"><s>${money(Math.round(byM.get('unc').v))}</s></td><td class="n"></td></tr>`:''}</tbody></table></div>
-     ${sel?`<div class="panel" id="drill" style="margin-top:16px"><div class="head" style="margin:0 0 8px"><div><h2>${esc(long(sel))}: ${money(Math.round(byM.get(sel).v))} from ${byM.get(sel).n} ${sel==='unc'?'old entr'+(byM.get(sel).n===1?'y':'ies'):'invoiced job'+(byM.get(sel).n===1?'':'s')}</h2><p class="muted small" style="margin:2px 0 0">${sel==='unc'?'Old-system entries with only a year or no date, or typed in twice. In the years both systems were used, most entries like these never became an invoiced job, so they are listed here but left out of the totals. ':''}Largest first. Click a job to open it.</p></div><div class="acts"><button class="btn sm" id="dclose">Close</button></div></div><div id="dtbl"></div></div>`:''}`;
+     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr class="${r.n?'click':''}${k===sel?' on':''}" ${r.n?`data-m="${esc(k)}"`:''}><td>${esc(long(k))}${k==='nomonth'?' <span class="muted small">(old system: only the year is known)</span>':''}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}${unc.length?`<tr class="click muted${sel==='unc'?' on':''}" data-m="unc"><td>Not counted <span class="small">(old system: no full date or typed twice; mostly estimates)</span></td><td class="n">${unc.length}</td><td class="n"><s>${money(Math.round(byM.get('unc').v))}</s></td><td class="n"></td></tr>`:''}</tbody></table></div>
+     ${sel?`<div class="panel" id="drill" style="margin-top:16px"><div class="head" style="margin:0 0 8px"><div><h2>${esc(long(sel))}: ${money(Math.round(byM.get(sel).v))} from ${byM.get(sel).n} ${sel==='unc'?'old entr'+(byM.get(sel).n===1?'y':'ies'):'invoiced job'+(byM.get(sel).n===1?'':'s')}</h2><p class="muted small" style="margin:2px 0 0">${sel==='unc'?'Old-system entries with only a year or no date, or typed in twice. In the years both systems were used, most entries like these never became an invoiced job, so they are listed here but left out of the totals. Entries with no date are listed under the year they were typed in. "Typed in around" comes from the dated records next to it; one typed in during a different year from the year written on it was almost never a real job. Open a job and press "This job was done" to count it. ':''}Largest first. Click a job to open it.</p></div><div class="acts"><button class="btn sm" id="dclose">Close</button></div></div><div id="dtbl"></div></div>`:''}`;
     if(D.legacy.loaded)body+=`<p class="muted small" style="margin-top:10px">Includes the old Access system (1983–2018), counting only entries with a full service date. Its entries from 2019 on are the same work as the Verizon jobs, so they are listed on each client but not added here a second time.</p>`;
     else if(D.legacy.loading)body+=`<p class="muted small" style="margin-top:10px">Still loading the old-system history (1983–2018); this report will update by itself.</p>`;
     csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return [long(k),r.n,r.v.toFixed(2)];})];
@@ -1154,6 +1160,7 @@ VIEWS.reports={render(main,arg){
           {k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname||'')}</b><br><span class="muted small">${esc(addr(j))}</span>`},
           {k:'type',t:'Job type',v:j=>j.type||''},
           {k:'src',t:sel==='unc'?'Why not counted':'Source',v:j=>j.unc?{year:'Only the year typed',nodate:'No date',double:'Typed twice'}[j.unc]:j.wasUnc?'Old system (counted by hand)':j.legacy?'Old system':'Verizon / this app'},
+          ...(sel==='unc'?[{k:'tw',t:'Typed in around',v:j=>twText(j),sv:j=>j.tw||''}]:[]),
           {k:'tot',t:'Amount',v:j=>money(jobTotal(j)),sv:j=>jobTotal(j),n:1}]});
         $('#dclose').onclick=()=>{repState.month=null;route(true);};
       }
@@ -1674,7 +1681,7 @@ function sbInstall(){
     return()=>{};
   };
   S.legacyFile=async()=>{
-    const name='legacy/legacy-v3.json',gz=!!window.DecompressionStream,path=name+(gz?'.gz':''),ck='https://pp-legacy.local/'+path;
+    const name='legacy/legacy-v4.json',gz=!!window.DecompressionStream,path=name+(gz?'.gz':''),ck='https://pp-legacy.local/'+path;
     let blob=null,cache=null;
     try{cache=await caches.open('pp-legacy');const hit=await cache.match(ck);if(hit)blob=await hit.blob();}catch(e){}
     if(!blob){const {data,error}=await C.storage.from('job-files').download(path);if(error)throw error;blob=data;
