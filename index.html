@@ -1506,7 +1506,8 @@ function wireLineCharts(host){
       xh.setAttribute('x1',cx);xh.setAttribute('x2',cx);xh.setAttribute('visibility','visible');hp.setAttribute('cx',cx);hp.setAttribute('cy',cy);hp.setAttribute('visibility','visible');
       tip.hidden=false;tip.innerHTML=p.tip;tip.style.left=(cx/sx)+'px';tip.style.top=(cy/sx-10)+'px';};
     const hide=()=>{tip.hidden=true;xh.setAttribute('visibility','hidden');hp.setAttribute('visibility','hidden');};
-    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('click',show);svg.addEventListener('pointerleave',hide);
+    svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('click',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide();});  /* on touch the tooltip stays until a tap elsewhere */
+    document.addEventListener('pointerdown',e=>{if(!el.contains(e.target))hide();});
   });
 }
 function insightsBody(jobs){
