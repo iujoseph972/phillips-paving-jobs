@@ -180,6 +180,20 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:600px){.bars em{display:none}.bars{gap:2px}}
 body.locked .nav,body.locked #conn{visibility:hidden}
 
+/* reports: clickable bars and rows, drill-down, line charts */
+.bars button.b{border:0;background:none;padding:0;margin:0;cursor:pointer;color:inherit;font:inherit;border-radius:4px}
+.bars button.b:hover i{filter:brightness(1.18)}.bars button.b:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.bars.picked .b i{opacity:.35}.bars.picked .b.sel i{opacity:1}.bars .b.sel span{color:var(--ink);font-weight:700}
+tr.on td{background:var(--accentSoft)}
+.lc{position:relative}.lc svg{display:block;width:100%;height:auto;touch-action:pan-y;overflow:visible}
+.lc text{fill:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.lc text.v{fill:var(--ink);font-weight:600}
+.lc .g{stroke:var(--line);stroke-width:1}.lc .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.lc .ln.dash{stroke-dasharray:5 5}
+.lc .pt{fill:var(--accent);stroke:var(--panel);stroke-width:2}.lc .pt.open{fill:var(--panel);stroke:var(--accent)}
+.lc .xh{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}.lc .hp{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.lc .hit{fill:transparent;cursor:crosshair}
+.lc .tip{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;line-height:1.35;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.18);z-index:5}
+@media(max-width:600px){.hide-sm{display:none}}
+
 </style>
 </head>
 <body>
@@ -1091,25 +1105,53 @@ async function pdfDoc(j,kind){
 }
 
 /* ===== Reports ===== */
-const repState={year:null};
+const repState={year:null,month:null,drill:{sort:'tot',dir:-1,page:0}};
 VIEWS.reports={render(main,arg){
   const tab=arg||'revenue';const jobs=[...D.jobs.values()];
   const years=[...new Set(jobs.map(j=>(j.created||j.start||'').slice(0,4)).filter(Boolean))].sort().reverse();
   if(!repState.year)repState.year=todayStr().slice(0,4);
   const Y=repState.year;const inY=(ts)=>Y==='all'||(ts||'').startsWith(Y);
-  const tabs={revenue:'Revenue by month',types:'Job types',fieldworkers:'Fieldworkers',followup:'Follow-ups',status:'Status history'};
-  let body='',csv=null;
+  const tabs={revenue:'Revenue by month',insights:'Insights',types:'Job types',fieldworkers:'Fieldworkers',followup:'Follow-ups',status:'Status history'};
+  let body='',csv=null,after=null;
   if(tab==='revenue'){
-    const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=(j.invDate||j.created||'');if(!inY(k))continue;const m=Y==='all'?k.slice(0,4):(j.yearOnly?'nomonth':k.slice(0,7));const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
-    const keys=Y==='all'?[...byM.keys()].sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);
-    const noMonth=Y!=='all'&&byM.get('nomonth');  /* old-system jobs where only the year was typed (Access stored them as Jan 1) */const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
-    const lab=k=>Y==='all'?(k||'Date not recorded'):MON[+k.slice(5)-1];const tot=keys.reduce((s,k)=>s+((byM.get(k)||{}).v||0),0)+(noMonth?noMonth.v:0);
-    body=`<div class="panel" style="margin-bottom:16px"><h2>${moneyK(tot)} invoiced ${Y==='all'?'in all years':'in '+Y}</h2><div class="bars">${keys.map(k=>{const r=byM.get(k)||{v:0};return `<div class="b"><em>${r.v?moneyK(r.v):''}</em><i style="height:${(r.v/mx*100).toFixed(1)}%"></i><span>${esc(lab(k))}</span></div>`;}).join('')}</div></div>
-     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr><td>${esc(Y==='all'?(k||'Date not recorded (old system)'):MON[+k.slice(5)-1]+' '+Y)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}${noMonth?`<tr><td>Month not recorded <span class="muted small">(old system: only the year was typed)</span></td><td class="n">${noMonth.n}</td><td class="n">${money(Math.round(noMonth.v))}</td><td class="n">${money(Math.round(noMonth.v/noMonth.n))}</td></tr>`:''}</tbody></table></div>${noMonth?`<p class="muted small" style="margin-top:8px">${moneyK(noMonth.v)} of ${Y} is from old-system jobs with only the year recorded, so it is in the year's total but not in any month's bar.</p>`:''}`;
+    /* revenue by month (a year) or by year (all years); every bar and row opens the jobs behind it */
+    const keyOf=j=>{const k=j.invDate||j.created||'';if(Y==='all')return k.slice(0,4)||'nodate';return j.yearOnly?'nomonth':k.slice(0,7);};
+    const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=j.invDate||j.created||'';if(!inY(k))continue;const m=keyOf(j);const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
+    const keys=Y==='all'?[...byM.keys()].filter(k=>k!=='nodate').sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);
+    const extra=Y==='all'?(byM.get('nodate')?['nodate']:[]):(byM.get('nomonth')?['nomonth']:[]);  /* old-system jobs with no date / only a year */
+    const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
+    const short=k=>Y==='all'?k:MON[+k.slice(5)-1];
+    const long=k=>k==='nodate'?'Date not recorded':k==='nomonth'?'Month not recorded':Y==='all'?k:MON[+k.slice(5)-1]+' '+Y;
+    const tot=[...keys,...extra].reduce((s,k)=>s+((byM.get(k)||{}).v||0),0);
+    const sel=repState.month&&byM.has(repState.month)?repState.month:null;
+    body=`<div class="panel" style="margin-bottom:16px"><h2>${moneyK(tot)} invoiced ${Y==='all'?'in all years':'in '+Y}</h2>
+      <p class="muted small" style="margin:2px 0 0">${Y==='all'?'Click a year to see its months.':'Click a month to see its jobs.'}</p>
+      <div class="bars${sel?' picked':''}">${keys.map(k=>{const r=byM.get(k)||{v:0,n:0};return `<button type="button" class="b${k===sel?' sel':''}" data-m="${esc(k)}" title="${esc(long(k)+': '+money(Math.round(r.v))+' · '+r.n+' jobs')}" aria-label="${esc(long(k)+', '+money(Math.round(r.v)))}"><em>${r.v?moneyK(r.v):''}</em><i style="height:${(r.v/mx*100).toFixed(1)}%"></i><span>${esc(short(k))}</span></button>`;}).join('')}</div></div>
+     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr class="${r.n?'click':''}${k===sel?' on':''}" ${r.n?`data-m="${esc(k)}"`:''}><td>${esc(long(k))}${k==='nomonth'?' <span class="muted small">(old system: only the year was typed)</span>':''}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}</tbody></table></div>
+     ${sel?`<div class="panel" id="drill" style="margin-top:16px"><div class="head" style="margin:0 0 8px"><div><h2>${esc(long(sel))}: ${money(Math.round(byM.get(sel).v))} from ${byM.get(sel).n} invoiced job${byM.get(sel).n===1?'':'s'}</h2><p class="muted small" style="margin:2px 0 0">Largest first. Click a job to open it.</p></div><div class="acts"><button class="btn sm" id="dclose">Close</button></div></div><div id="dtbl"></div></div>`:''}`;
     if(D.legacy.loaded)body+=`<p class="muted small" style="margin-top:10px">Includes the old Access system (1983–2018). Its entries from 2019 on are the same work as the Verizon jobs, so they are listed on each client but not added here a second time.</p>`;
     else if(D.legacy.loading)body+=`<p class="muted small" style="margin-top:10px">Still loading the old-system history (1983–2018); this report will update by itself.</p>`;
-    csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return [k,r.n,r.v.toFixed(2)];}),...(noMonth?[[Y+' month not recorded',noMonth.n,noMonth.v.toFixed(2)]]:[])];
+    csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return [long(k),r.n,r.v.toFixed(2)];})];
+    after=()=>{
+      $$('[data-m]',main).forEach(el=>el.onclick=()=>{const k=el.dataset.m;
+        if(Y==='all'&&k!=='nodate'){repState.year=k;repState.month=null;route(false);return;}
+        repState.month=repState.month===k?null:k;repState.drill.page=0;route(true);
+        if(repState.month)setTimeout(()=>{const d=$('#drill');if(d)d.scrollIntoView({behavior:'smooth',block:'start'});},30);});
+      if(sel){
+        const rows=jobs.filter(j=>j.inv&&inY(j.invDate||j.created||'')&&keyOf(j)===sel);
+        pagedTable($('#dtbl'),{rows,state:repState.drill,pageSize:25,onRow:j=>go('job-'+hashCode(j.code)),cols:[
+          {k:'d',t:'Date',v:j=>j.legacy?oldDate(j):fmtD(j.invDate||j.created),sv:j=>j.invDate||j.created||''},
+          {k:'code',t:'Job',v:j=>j.code},
+          {k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname||'')}</b><br><span class="muted small">${esc(addr(j))}</span>`},
+          {k:'type',t:'Job type',v:j=>j.type||''},
+          {k:'src',t:'Source',v:j=>j.legacy?'Old system':'Verizon / this app'},
+          {k:'tot',t:'Amount',v:j=>money(jobTotal(j)),sv:j=>jobTotal(j),n:1}]});
+        $('#dclose').onclick=()=>{repState.month=null;route(true);};
+      }
+    };
   }
+  if(tab==='insights'){body=insightsBody(jobs);after=()=>insightsWire(main);}
+
   if(tab==='types'||tab==='fieldworkers'){
     const g=new Map();for(const j of jobs){if(!inY(j.created||j.start))continue;const k=(tab==='types'?j.type:j.fw)||'(none)';const r=g.get(k)||{n:0,fin:0,done:0,rej:0,inv:0,v:0,lead:[]};r.n++;if(j.status==='Finished')r.fin++;if(j.status==='Completed')r.done++;if(j.status==='Rejected'||j.status==='Cancelled')r.rej++;if(j.inv){r.inv++;r.v+=jobTotal(j);}
       if(j.created&&j.start){const d=(pdate(j.start)-pdate(j.created))/864e5;if(d>=0&&d<120)r.lead.push(d);}g.set(k,r);}
@@ -1134,12 +1176,13 @@ VIEWS.reports={render(main,arg){
      <div class="panel"><h2>Recent status changes</h2>${ev.length?`<div class="tw" style="margin-top:8px"><table><tbody>${ev.slice(0,150).map(h=>`<tr class="click" data-j="${esc(h.code)}"><td class="nowrap">${esc(fmtDT(h.at))}</td><td>${esc(h.cname)}<br><span class="muted small">Job ${esc(h.code)}</span></td><td>${pill(h.s)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Status changes made in this system appear here.</p>'}</div></div>`;
     csv=[['When','Job','Client','From','To','Note'],...ev.map(h=>[h.at,h.code,h.cname,h.from||'',h.s,h.note||''])];
   }
-  main.innerHTML=`<div class="head"><div><h1>Reports</h1><p>${esc(tabs[tab]||'')}</p></div><div class="acts"><select id="yr" style="width:auto">${opts([{v:'all',t:'All years'},...years],Y)}</select>${csv&&canExport()?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
+  main.innerHTML=`<div class="head"><div><h1>Reports</h1><p>${esc(tabs[tab]||'')}</p></div><div class="acts">${tab==='insights'?'':`<select id="yr" style="width:auto">${opts([{v:'all',t:'All years'},...years],Y)}</select>`}${csv&&canExport()?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
    <div class="tabs">${Object.entries(tabs).map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${esc(t)}</button>`).join('')}</div>${body}`;
   $$('[data-t]',main).forEach(b=>b.onclick=()=>go('reports-'+b.dataset.t));
-  $('#yr').onchange=e=>{repState.year=e.target.value;route(false);};
+  if($('#yr'))$('#yr').onchange=e=>{repState.year=e.target.value;repState.month=null;repState.drill.page=0;route(false);};
   $$('[data-j]',main).forEach(r=>r.onclick=()=>go('job-'+hashCode(r.dataset.j)));
   if(csv&&$('#exp'))$('#exp').onclick=()=>!exportBlocked()&&saveFile(`Report ${tabs[tab]} ${Y}.csv`,toCSV(csv));
+  if(after)after();
 }};
 
 /* ===== exports and backups ===== */
@@ -1415,6 +1458,103 @@ async function compact(force){
     for(const r of pick){try{const cur=await Store.get(kind,String(r.code));if(cur&&cur.updated===r.updated){await Store.del(kind,String(r.code));moved++;}}catch(e){}await sleep(120);}
   }
   return moved;
+}
+
+
+/* ===== Reports → Insights: long-run trends, kept to a few clear pieces ===== */
+function revenueByYear(jobs){
+  const Y=new Map(),firstYear=new Map();
+  for(const j of jobs){
+    if(!j.inv)continue;const d=j.invDate||j.created||'';if(!d)continue;
+    const y=d.slice(0,4),t=jobTotal(j),c=String(j.client);
+    const r=Y.get(y)||{y,n:0,v:0,clients:new Set(),months:new Array(12).fill(0)};
+    r.n++;r.v+=t;r.clients.add(c);if(!j.yearOnly)r.months[+d.slice(5,7)-1]+=t;Y.set(y,r);
+    if(!firstYear.has(c)||y<firstYear.get(c))firstYear.set(c,y);
+  }
+  const years=[...Y.values()].sort((a,b)=>a.y.localeCompare(b.y));
+  for(const r of years)r.returning=[...r.clients].filter(c=>firstYear.get(c)<r.y).length;
+  return years;
+}
+function niceMax(v){if(v<=0)return 1;const e=Math.pow(10,Math.floor(Math.log10(v)));for(const m of [1,1.5,2,2.5,3,4,5,6,8,10])if(m*e>=v)return m*e;return 10*e;}
+/* single-series line chart: one accent line, recessive grid, the last and the highest point labelled, hover crosshair + tooltip */
+function lineChart(pts,{fmt,title,partial,W=720,H=250}){
+  const L=60,R=18,T=22,B=30,iw=W-L-R,ih=H-T-B;
+  const n=pts.length,max=niceMax(Math.max(...pts.map(p=>p.v)));
+  const x=i=>L+(n<2?iw/2:i*iw/(n-1)),y=v=>T+ih-(v/max)*ih;
+  const grid=[0,.25,.5,.75,1].map(f=>`<line x1="${L}" x2="${W-R}" y1="${y(max*f)}" y2="${y(max*f)}" class="g"/><text x="${L-8}" y="${y(max*f)+4}" text-anchor="end">${esc(fmt(max*f,true))}</text>`).join('');
+  const step=Math.max(1,Math.ceil(n/9));
+  const xl=pts.map((p,i)=>(i%step===0||i===n-1)&&!(i!==n-1&&n-1-i<step*0.6)?`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${esc(p.k)}</text>`:'').join('');
+  const solidN=partial?n-1:n;
+  const path=a=>a.map((p,i)=>`${i?'L':'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const P=pts.map((p,i)=>({...p,i}));
+  const solid=path(P.slice(0,solidN)),dash=partial&&n>1?path(P.slice(n-2)):'';
+  const hi=P.reduce((a,b)=>b.v>a.v?b:a,P[0]),last=P[n-1];
+  const lab=(p,cls)=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="4" class="${cls}"/><text x="${Math.min(W-R-2,Math.max(L+2,x(p.i)))}" y="${y(p.v)-10}" text-anchor="${p.i===n-1?'end':p.i===0?'start':'middle'}" class="v">${esc(fmt(p.v))}${p===last&&partial?' so far':''}</text>`;
+  return `<div class="lc" data-w="${W}" data-pts="${esc(JSON.stringify(pts))}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${grid}${xl}
+    <path d="${solid}" class="ln"/>${dash?`<path d="${dash}" class="ln dash"/>`:''}${hi!==last?lab(hi,'pt'):''}${lab(last,partial?'pt open':'pt')}
+    <line class="xh" x1="0" x2="0" y1="${T}" y2="${T+ih}" visibility="hidden"/><circle class="hp" r="5" visibility="hidden"/>
+    <rect class="hit" x="${L}" y="${T}" width="${iw}" height="${ih}"/></svg><div class="tip" hidden></div></div>`;
+}
+function wireLineCharts(host){
+  $$('.lc',host).forEach(el=>{
+    const pts=JSON.parse(el.dataset.pts),svg=$('svg',el),tip=$('.tip',el),xh=$('.xh',el),hp=$('.hp',el),hit=$('.hit',el);
+    const L=+hit.getAttribute('x'),iw=+hit.getAttribute('width'),T=+hit.getAttribute('y'),ih=+hit.getAttribute('height');
+    const max=niceMax(Math.max(...pts.map(p=>p.v))),n=pts.length;
+    const show=e=>{const b=svg.getBoundingClientRect(),sx=+el.dataset.w/b.width;const px=(e.clientX-b.left)*sx;
+      const i=Math.max(0,Math.min(n-1,Math.round((px-L)/(n<2?1:iw/(n-1)))));const p=pts[i];
+      const cx=L+(n<2?iw/2:i*iw/(n-1)),cy=T+ih-(p.v/max)*ih;
+      xh.setAttribute('x1',cx);xh.setAttribute('x2',cx);xh.setAttribute('visibility','visible');hp.setAttribute('cx',cx);hp.setAttribute('cy',cy);hp.setAttribute('visibility','visible');
+      tip.hidden=false;tip.innerHTML=p.tip;tip.style.left=(cx/sx)+'px';tip.style.top=(cy/sx-10)+'px';};
+    const hide=()=>{tip.hidden=true;xh.setAttribute('visibility','hidden');hp.setAttribute('visibility','hidden');};
+    hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',hide);
+  });
+}
+function insightsBody(jobs){
+  const ys=revenueByYear(jobs);
+  if(!ys.length)return '<div class="empty">No invoiced jobs yet.</div>';
+  const today=todayStr(),thisY=today.slice(0,4),lastFull=String(+thisY-1),md=today.slice(5,10);
+  const byY=new Map(ys.map(r=>[r.y,r]));const full=ys.filter(r=>r.y<thisY);
+  const best=[...full].sort((a,b)=>b.v-a.v)[0];
+  const from=String(+lastFull-10);const cagr=byY.get(from)&&byY.get(lastFull)?Math.pow(byY.get(lastFull).v/byY.get(from).v,1/10)-1:null;
+  let ytd=0,ytdPrev=0;
+  for(const j of jobs){if(!j.inv||j.yearOnly)continue;const d=(j.invDate||j.created||'').slice(0,10);
+    if(d.startsWith(thisY)&&d.slice(5)<=md)ytd+=jobTotal(j);else if(d.startsWith(lastFull)&&d.slice(5)<=md)ytdPrev+=jobTotal(j);}
+  const per=new Map();for(const j of jobs){if(!j.inv)continue;const y=(j.invDate||j.created||'').slice(0,4);if(!y)continue;const c=String(j.client);if(!per.has(c))per.set(c,new Set());per.get(c).add(y);}
+  const back=[...per.values()].filter(s=>s.size>1).length;
+  const pct=x=>(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';
+  const chg=i=>i>0&&ys[i-1].v?(ys[i].v-ys[i-1].v)/ys[i-1].v:null;
+  const partial=ys[ys.length-1].y===thisY;
+  const med=[...full].map(r=>r.v).sort((a,b)=>a-b)[Math.floor(full.length/2)]||0;
+  const c0=Math.max(0,ys.findIndex(r=>r.v>=med*0.2));const cys=ys.slice(c0);  /* sparse early years stay in the table only */
+  const revPts=cys.map((r,ii)=>{const i=ii+c0;return {k:r.y,v:Math.round(r.v),tip:`<b>${r.y}${r.y===thisY?' (so far)':''}</b><br>${money(Math.round(r.v))} · ${r.n} jobs${chg(i)!=null?`<br>${pct(chg(i))} vs ${ys[i-1].y}`:''}`};});
+  const avgPts=cys.map(r=>({k:r.y,v:Math.round(r.v/r.n),tip:`<b>${r.y}</b><br>${money(Math.round(r.v/r.n))} average job<br>${r.n} invoiced jobs`}));
+  /* seasonality: each month's share of revenue, over full years that have real dates */
+  const mon=new Array(12).fill(0);for(const r of full)r.months.forEach((v,i)=>mon[i]+=v);const ms=mon.reduce((a,b)=>a+b,0)||1;const mmx=Math.max(...mon)/ms||1;
+  /* top customers, all years */
+  const cs=new Map();for(const j of jobs){if(!j.inv)continue;const c=String(j.client);const y=(j.invDate||j.created||'').slice(0,4);const r=cs.get(c)||{c,v:0,n:0,a:'9999',b:'',name:j.cname};r.v+=jobTotal(j);r.n++;if(y&&y<r.a)r.a=y;if(y>r.b)r.b=y;cs.set(c,r);}
+  const top=[...cs.values()].sort((a,b)=>b.v-a.v).slice(0,15);
+  const fmtK=(v,axis)=>axis&&v===0?'$0':moneyK(v);
+  return `<div class="grid g4" style="margin-bottom:16px">
+    <div class="panel kpi"><b>${best?moneyK(best.v):'—'}</b><span>Best year${best?`: ${best.y}`:''}</span></div>
+    <div class="panel kpi"><b>${cagr==null?'—':pct(cagr)}</b><span>Average change per year, ${from}–${lastFull}</span></div>
+    <div class="panel kpi"><b>${moneyK(ytd)}</b><span>${thisY} so far, against ${moneyK(ytdPrev)} by this date in ${lastFull}${ytdPrev?` (${pct((ytd-ytdPrev)/ytdPrev)})`:''}</span></div>
+    <div class="panel kpi"><b>${per.size?Math.round(back/per.size*100):0}%</b><span>of ${per.size.toLocaleString()} paying customers paid in more than one year</span></div></div>
+   <div class="panel" style="margin-bottom:16px"><h2>Revenue per year</h2><p class="muted small" style="margin:2px 0 6px">Invoiced jobs from ${cys[0].y}, when complete records begin (earlier years are in the table below). ${partial?`The dashed end is ${thisY} so far.`:''} Hover or tap the line for each year.</p>${lineChart(revPts,{fmt:fmtK,title:'Revenue per year',partial,...(innerWidth<700?{W:380,H:240}:{})})}</div>
+   <div class="grid g2" style="margin-bottom:16px">
+    <div class="panel"><h2>Average job</h2><p class="muted small" style="margin:2px 0 6px">Revenue per invoiced job, each year</p>${lineChart(avgPts,{fmt:fmtK,title:'Average job per year',partial:false,...(innerWidth<700?{W:380,H:230}:{W:460,H:230})})}</div>
+    <div class="panel"><h2>Busiest months</h2><p class="muted small" style="margin:2px 0 0">Share of a year's revenue by month, all full years</p>
+     <div class="bars">${mon.map((v,i)=>`<div class="b" title="${esc(MON[i]+': '+Math.round(v/ms*100)+'% of yearly revenue')}"><em>${v/ms>=0.005?Math.round(v/ms*100)+'%':''}</em><i style="height:${((v/ms)/mmx*100).toFixed(1)}%"></i><span>${MON[i]}</span></div>`).join('')}</div></div></div>
+   <div class="grid g2">
+    <div class="panel"><h2>Top customers</h2><p class="muted small" style="margin:2px 0 8px">Most revenue over all years. Click to open.</p>
+     <div class="tw"><table><thead><tr><th>Customer</th><th class="n hide-sm">Years</th><th class="n">Jobs</th><th class="n">Revenue</th></tr></thead><tbody>${top.map(r=>{const c=D.clients.get(r.c);return `<tr class="click" data-c="${esc(r.c)}"><td><b>${esc(c?c.name:r.name||r.c)}</b>${oldPill(c)}</td><td class="n nowrap hide-sm">${r.a===r.b?esc(r.a):esc(r.a+'–'+r.b)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td></tr>`;}).join('')}</tbody></table></div></div>
+    <div class="panel"><h2>Year by year</h2><p class="muted small" style="margin:2px 0 8px">Click a year to see its months and jobs.</p>
+     <div class="tw" style="max-height:520px;overflow:auto"><table><thead><tr><th>Year</th><th class="n">Revenue</th><th class="n">Change</th><th class="n hide-sm">Jobs</th><th class="n hide-sm">Average job</th><th class="n hide-sm">Returning customers</th></tr></thead><tbody>${[...ys].reverse().map(r=>{const i=ys.indexOf(r),c=chg(i);return `<tr class="click" data-y="${esc(r.y)}"><td>${esc(r.y)}${r.y===thisY?' <span class="muted small nowrap">so far</span>':''}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${c==null?'':pct(c)}</td><td class="n hide-sm">${r.n}</td><td class="n hide-sm">${money(Math.round(r.v/r.n))}</td><td class="n hide-sm">${r.clients.size?Math.round(r.returning/r.clients.size*100)+'%':''}</td></tr>`;}).join('')}</tbody></table></div></div></div>
+   <p class="muted small" style="margin-top:12px">Years before 2019 come from the old Access system; 2019 on from Verizon Connect and this app. Only jobs with prices entered count as revenue, so years where prices were often left blank will read low. Old-system jobs with no date are left out of these charts.</p>`;
+}
+function insightsWire(main){
+  wireLineCharts(main);
+  $$('[data-c]',main).forEach(r=>r.onclick=()=>go('client-'+r.dataset.c));
+  $$('[data-y]',main).forEach(r=>r.onclick=()=>{repState.year=r.dataset.y;repState.month=null;go('reports-revenue');});
 }
 
 /* ===== standalone mode: Supabase database, logins and file storage ===== */
