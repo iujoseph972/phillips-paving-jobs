@@ -813,7 +813,7 @@ VIEWS.client={nav:'clients',render(main,arg){
   pagedTable($('#tbl'),{rows:jobs,state:{},onRow:j=>go('job-'+hashCode(j.code)),empty:'No jobs yet.',cols:[
     {k:'code',t:'Job',v:j=>j.code,n:1},{k:'start',t:'Start',v:j=>j.legacy?oldDate(j):fmtD(j.start),sv:j=>j.start||''},{k:'type',t:'Job Type',v:j=>j.type||'',h:j=>esc(j.type||'')+oldPill(j)},
     {k:'fw',t:'Fieldworker',v:j=>j.fw||''},{k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1},
-    {k:'notes',t:'Notes',v:j=>[j.si,j.cn,j.legacy?(j.sqft?j.sqft.toLocaleString()+' sq ft; ':'')+(j.dupEra?'not counted in revenue (also in Verizon years)':''):''].filter(Boolean).join(' · ').slice(0,140)}]});
+    {k:'notes',t:'Notes',v:j=>[j.si,j.cn,j.legacy?(j.sqft?j.sqft.toLocaleString()+' sq ft; ':'')+(j.dupEra?'not counted in revenue (also in Verizon years)':j.unc?'not counted in revenue':''):''].filter(Boolean).join(' · ').slice(0,140)}]});
 }};
 
 /* ===== Jobs ===== */
@@ -1118,33 +1118,36 @@ VIEWS.reports={render(main,arg){
     const keyOf=j=>{const k=j.invDate||j.created||'';if(Y==='all')return k.slice(0,4)||'nodate';return j.yearOnly?'nomonth':k.slice(0,7);};
     const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=j.invDate||j.created||'';if(!inY(k))continue;const m=keyOf(j);const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
     const keys=Y==='all'?[...byM.keys()].filter(k=>k!=='nodate').sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);
-    const extra=Y==='all'?(byM.get('nodate')?['nodate']:[]):(byM.get('nomonth')?['nomonth']:[]);  /* old-system jobs with no date / only a year */
+    /* old-system entries shown but not counted (only a year typed / no date / double entry): own row, never in the total */
+    const unc=jobs.filter(j=>j.unc&&(Y==='all'||(j.start||'').slice(0,4)===Y));
+    if(unc.length)byM.set('unc',{n:unc.length,v:unc.reduce((s,j)=>s+jobTotal(j),0)});
+    const extra=Y==='all'?(byM.get('nodate')?['nodate']:[]):(byM.get('nomonth')?['nomonth']:[]);
     const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
     const short=k=>Y==='all'?k:MON[+k.slice(5)-1];
-    const long=k=>k==='nodate'?'Date not recorded':k==='nomonth'?'Month not recorded':Y==='all'?k:MON[+k.slice(5)-1]+' '+Y;
+    const long=k=>k==='unc'?'Not counted':k==='nodate'?'Date not recorded':k==='nomonth'?'Month not recorded':Y==='all'?k:MON[+k.slice(5)-1]+' '+Y;
     const tot=[...keys,...extra].reduce((s,k)=>s+((byM.get(k)||{}).v||0),0);
     const sel=repState.month&&byM.has(repState.month)?repState.month:null;
     body=`<div class="panel" style="margin-bottom:16px"><h2>${moneyK(tot)} invoiced ${Y==='all'?'in all years':'in '+Y}</h2>
       <p class="muted small" style="margin:2px 0 0">${Y==='all'?'Click a year to see its months.':'Click a month to see its jobs.'}</p>
       <div class="bars${sel?' picked':''}">${keys.map(k=>{const r=byM.get(k)||{v:0,n:0};return `<button type="button" class="b${k===sel?' sel':''}" data-m="${esc(k)}" title="${esc(long(k)+': '+money(Math.round(r.v))+' · '+r.n+' jobs')}" aria-label="${esc(long(k)+', '+money(Math.round(r.v)))}"><em>${r.v?moneyK(r.v):''}</em><i style="height:${(r.v/mx*100).toFixed(1)}%"></i><span>${esc(short(k))}</span></button>`;}).join('')}</div></div>
-     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr class="${r.n?'click':''}${k===sel?' on':''}" ${r.n?`data-m="${esc(k)}"`:''}><td>${esc(long(k))}${k==='nomonth'?' <span class="muted small">(old system: only the year was typed)</span>':''}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}</tbody></table></div>
-     ${sel?`<div class="panel" id="drill" style="margin-top:16px"><div class="head" style="margin:0 0 8px"><div><h2>${esc(long(sel))}: ${money(Math.round(byM.get(sel).v))} from ${byM.get(sel).n} invoiced job${byM.get(sel).n===1?'':'s'}</h2><p class="muted small" style="margin:2px 0 0">Largest first. Click a job to open it.</p></div><div class="acts"><button class="btn sm" id="dclose">Close</button></div></div><div id="dtbl"></div></div>`:''}`;
-    if(D.legacy.loaded)body+=`<p class="muted small" style="margin-top:10px">Includes the old Access system (1983–2018). Its entries from 2019 on are the same work as the Verizon jobs, so they are listed on each client but not added here a second time.</p>`;
+     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr class="${r.n?'click':''}${k===sel?' on':''}" ${r.n?`data-m="${esc(k)}"`:''}><td>${esc(long(k))}${k==='nomonth'?' <span class="muted small">(old system: only the year was typed)</span>':''}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}${unc.length?`<tr class="click muted${sel==='unc'?' on':''}" data-m="unc"><td>Not counted <span class="small">(old system: no full date or typed twice; mostly estimates)</span></td><td class="n">${unc.length}</td><td class="n"><s>${money(Math.round(byM.get('unc').v))}</s></td><td class="n"></td></tr>`:''}</tbody></table></div>
+     ${sel?`<div class="panel" id="drill" style="margin-top:16px"><div class="head" style="margin:0 0 8px"><div><h2>${esc(long(sel))}: ${money(Math.round(byM.get(sel).v))} from ${byM.get(sel).n} ${sel==='unc'?'old entr'+(byM.get(sel).n===1?'y':'ies'):'invoiced job'+(byM.get(sel).n===1?'':'s')}</h2><p class="muted small" style="margin:2px 0 0">${sel==='unc'?'Old-system entries with only a year or no date, or typed in twice. In the years both systems were used, most entries like these never became an invoiced job, so they are listed here but left out of the totals. ':''}Largest first. Click a job to open it.</p></div><div class="acts"><button class="btn sm" id="dclose">Close</button></div></div><div id="dtbl"></div></div>`:''}`;
+    if(D.legacy.loaded)body+=`<p class="muted small" style="margin-top:10px">Includes the old Access system (1983–2018), counting only entries with a full service date. Its entries from 2019 on are the same work as the Verizon jobs, so they are listed on each client but not added here a second time.</p>`;
     else if(D.legacy.loading)body+=`<p class="muted small" style="margin-top:10px">Still loading the old-system history (1983–2018); this report will update by itself.</p>`;
     csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...[...keys,...extra].map(k=>{const r=byM.get(k)||{n:0,v:0};return [long(k),r.n,r.v.toFixed(2)];})];
     after=()=>{
       $$('[data-m]',main).forEach(el=>el.onclick=()=>{const k=el.dataset.m;
-        if(Y==='all'&&k!=='nodate'){repState.year=k;repState.month=null;route(false);return;}
+        if(Y==='all'&&k!=='nodate'&&k!=='unc'){repState.year=k;repState.month=null;route(false);return;}
         repState.month=repState.month===k?null:k;repState.drill.page=0;route(true);
         if(repState.month)setTimeout(()=>{const d=$('#drill');if(d)d.scrollIntoView({behavior:'smooth',block:'start'});},30);});
       if(sel){
-        const rows=jobs.filter(j=>j.inv&&inY(j.invDate||j.created||'')&&keyOf(j)===sel);
+        const rows=sel==='unc'?unc:jobs.filter(j=>j.inv&&inY(j.invDate||j.created||'')&&keyOf(j)===sel);
         pagedTable($('#dtbl'),{rows,state:repState.drill,pageSize:25,onRow:j=>go('job-'+hashCode(j.code)),cols:[
           {k:'d',t:'Date',v:j=>j.legacy?oldDate(j):fmtD(j.invDate||j.created),sv:j=>j.invDate||j.created||''},
           {k:'code',t:'Job',v:j=>j.code},
           {k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname||'')}</b><br><span class="muted small">${esc(addr(j))}</span>`},
           {k:'type',t:'Job type',v:j=>j.type||''},
-          {k:'src',t:'Source',v:j=>j.legacy?'Old system':'Verizon / this app'},
+          {k:'src',t:sel==='unc'?'Why not counted':'Source',v:j=>j.unc?{year:'Only the year typed',nodate:'No date',double:'Typed twice'}[j.unc]:j.legacy?'Old system':'Verizon / this app'},
           {k:'tot',t:'Amount',v:j=>money(jobTotal(j)),sv:j=>jobTotal(j),n:1}]});
         $('#dclose').onclick=()=>{repState.month=null;route(true);};
       }
@@ -1550,7 +1553,7 @@ function insightsBody(jobs){
      <div class="tw"><table><thead><tr><th>Customer</th><th class="n hide-sm">Years</th><th class="n">Jobs</th><th class="n">Revenue</th></tr></thead><tbody>${top.map(r=>{const c=D.clients.get(r.c);return `<tr class="click" data-c="${esc(r.c)}"><td><b>${esc(c?c.name:r.name||r.c)}</b>${oldPill(c)}</td><td class="n nowrap hide-sm">${r.a===r.b?esc(r.a):esc(r.a+'–'+r.b)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td></tr>`;}).join('')}</tbody></table></div></div>
     <div class="panel"><h2>Year by year</h2><p class="muted small" style="margin:2px 0 8px">Click a year to see its months and jobs.</p>
      <div class="tw" style="max-height:520px;overflow:auto"><table><thead><tr><th>Year</th><th class="n">Revenue</th><th class="n">Change</th><th class="n hide-sm">Jobs</th><th class="n hide-sm">Average job</th><th class="n hide-sm">Returning customers</th></tr></thead><tbody>${[...ys].reverse().map(r=>{const i=ys.indexOf(r),c=chg(i);return `<tr class="click" data-y="${esc(r.y)}"><td>${esc(r.y)}${r.y===thisY?' <span class="muted small nowrap">so far</span>':''}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${c==null?'':pct(c)}</td><td class="n hide-sm">${r.n}</td><td class="n hide-sm">${money(Math.round(r.v/r.n))}</td><td class="n hide-sm">${r.clients.size?Math.round(r.returning/r.clients.size*100)+'%':''}</td></tr>`;}).join('')}</tbody></table></div></div></div>
-   <p class="muted small" style="margin-top:12px">Years before 2019 come from the old Access system; 2019 on from Verizon Connect and this app. Only jobs with prices entered count as revenue, so years where prices were often left blank will read low. Old-system jobs with no date are left out of these charts.</p>`;
+   <p class="muted small" style="margin-top:12px">Years before 2019 come from the old Access system; 2019 on from Verizon Connect and this app. Only jobs with prices entered count as revenue, so years where prices were often left blank will read low. Old-system entries count only when a full service date was typed; entries with only a year, no date, or typed twice are left out (in the years both systems ran, most such entries never became an invoiced job).</p>`;
 }
 function insightsWire(main){
   wireLineCharts(main);
@@ -1665,7 +1668,7 @@ function sbInstall(){
     return()=>{};
   };
   S.legacyFile=async()=>{
-    const name='legacy/legacy-v2.json',gz=!!window.DecompressionStream,path=name+(gz?'.gz':''),ck='https://pp-legacy.local/'+path;
+    const name='legacy/legacy-v3.json',gz=!!window.DecompressionStream,path=name+(gz?'.gz':''),ck='https://pp-legacy.local/'+path;
     let blob=null,cache=null;
     try{cache=await caches.open('pp-legacy');const hit=await cache.match(ck);if(hit)blob=await hit.blob();}catch(e){}
     if(!blob){const {data,error}=await C.storage.from('job-files').download(path);if(error)throw error;blob=data;
