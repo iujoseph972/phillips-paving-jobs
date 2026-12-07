@@ -194,6 +194,14 @@ tr.on td{background:var(--accentSoft)}
 .lc .tip{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;line-height:1.35;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.18);z-index:5}
 @media(max-width:600px){.hide-sm{display:none}}
 
+/* proposal form: checklist and signature pad */
+.pp-steps{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0}
+.pp-steps legend{font-weight:700;padding:0 6px}
+.pp-steps .chk,.pp-step .chk{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer;line-height:1.35}
+.pp-steps .chk input,.pp-step .chk input{width:20px;height:20px;flex:none;margin:1px 0 0}
+.pp-step{padding:6px 0}.pp-step .chk{padding-left:22px}
+.pp-sig{margin:14px 0 6px}.pp-sig canvas{display:block;width:100%;max-width:600px;aspect-ratio:600/160;height:auto;background:#fff;border:1px dashed var(--muted);border-radius:8px;margin:6px 0;touch-action:none}
+
 </style>
 </head>
 <body>
@@ -399,7 +407,7 @@ function defaultCfg(){
   const types=new Map(),fws=new Map(),items=new Map();
   for(const j of (D.base.jobs.length?D.base.jobs:D.jobs.values())){if(j.type)types.set(j.type,(types.get(j.type)||0)+1);if(j.fw)fws.set(j.fw,(fws.get(j.fw)||0)+1);for(const i of j.items||[]){const n=(i.n||'').toUpperCase();if(n)items.set(n,(items.get(n)||0)+1);}}
   return {
-    company:{name:'Phillips Paving',phone:'',email:'',address:'Indianapolis, Indiana',invoiceNote:'Payment due upon receipt. Thank you for your business!'},
+    company:{name:'Phillips Paving',phone:'',fax:'',email:'',address:'',city:'Indianapolis, Indiana',invoiceNote:'Payment due upon receipt. Thank you for your business!'},
     statuses:DEFAULT_STATUSES,
     jobTypes:[...types.entries()].sort((a,b)=>b[1]-a[1]).map(([n])=>({n,active:true})),
     fieldworkers:[...fws.entries()].sort((a,b)=>b[1]-a[1]).map(([n])=>({n,mobile:'',email:'',active:true})),
@@ -409,12 +417,14 @@ function defaultCfg(){
     contactMethods:['Phone','Email','Text'],
     customerTypes:['Prospective Customer','Maintenance Customer','Commercial','HOA','Contractor'],
     sources:['Existing Customer','Referral','Yard sign','Google','Facebook','Repeat seal list','Other'],
-    defaultStart:'09:00',defaultFinish:'17:00'
+    defaultStart:'09:00',defaultFinish:'17:00',
+    ...billingDefaults()
   };
 }
 function cfg(){return D.cfg||(D.cfg=defaultCfg());}
 function statusKind(s){const st=cfg().statuses.find(x=>x.n===s);return st?st.k:(s==='In Progress'?'go':'new');}
 function pill(s){return `<span class="pill st-${statusKind(s)}">${esc(s||'—')}</span>`;}
+function typeColor(t){const x=cfg().jobTypes.find(y=>y.n===t);return x&&/^#[0-9a-f]{3,8}$/i.test(x.color||'')?x.color:'';}
 function activeFW(){return cfg().fieldworkers.filter(f=>f.active!==false).map(f=>f.n);}
 
 /* saving records: whole record to its live doc, with an edit stamp */
@@ -680,21 +690,24 @@ function jobForm(existing,{client,date,fw,type,follow}={}){
 function jobSummary(j){return `Job ${j.code} – ${j.type}\n${j.cname}\n${addr(j)}\n${fmtD(j.start)} ${fmtT(j.start)}${j.phone?'\nPhone: '+j.phone:''}${j.si?'\nNotes: '+j.si:''}${j.desc?'\n'+j.desc:''}\nMap: ${mapUrl(j)}`;}
 function alertFieldworker(j){
   const w=cfg().fieldworkers.find(x=>x.n===j.fw)||{};
-  const body=jobSummary(j);
-  sendSheet(`Alert ${j.fw}`,`${esc(j.fw)} sees this job on their Field page right away. To also text or email it:`,body,w.mobile,w.email,`New job ${j.code}: ${j.type}`);
+  const em=msgTpl('fwDispatchEmail'),sm=msgTpl('fwDispatchSms');
+  const body=em.on!==false&&em.body?mergeText(em.body,j)+'\n\nMap: '+mapUrl(j):jobSummary(j);
+  sendSheet(`Alert ${j.fw}`,`${esc(j.fw)} sees this job on their Field page right away. To also text or email it:`,body,w.mobile,w.email,mergeText(em.subject||`New job ${j.code}: ${j.type}`,j),sm.on!==false&&sm.body?mergeText(sm.body,j):null);
 }
 function emailClient(j){
-  const c=cfg().company;
-  const body=`Hello ${j.cname},\n\nThis confirms your appointment with ${c.name}:\n${j.type}\n${fmtD(j.start)} at ${fmtT(j.start)}\n${addr(j)}\n\nReply or call ${c.phone||'us'} with any questions.\n\n${c.name}`;
-  sendSheet('Email details to client','Copy or open this message to send it to the client:',body,j.mobile,j.email,`${c.name} appointment ${fmtD(j.start)}`);
+  const c=cfg().company;const em=msgTpl('clientBookedEmail'),sm=msgTpl('clientBookedSms');
+  const body=em.body?mergeText(em.body,j):`Hello ${j.cname},\n\nThis confirms your appointment with ${c.name}:\n${j.type}\n${fmtD(j.start)} at ${fmtT(j.start)}\n${addr(j)}\n\nReply or call ${c.phone||'us'} with any questions.\n\n${c.name}`;
+  sendSheet('Send details to client','Copy or open this message to send it to the client:',body,j.mobile||j.phone,j.email,mergeText(em.subject||`${c.name} appointment`,j),sm.on!==false&&sm.body?mergeText(sm.body,j):null);
 }
-function sendSheet(title,lead,body,phone,email,subject){
-  const sms=phone?`sms:${phone.replace(/[^\d+]/g,'')}?&body=${encodeURIComponent(body)}`:'';
-  const mail=email?`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`:'';
+function sendSheet(title,lead,body,phone,email,subject,smsBody){
+  const tel=(phone||'').replace(/[^\d+]/g,'');
+  const sms=tel?'#':'',mail=email?'#':'';
   const m=openModal(`<div class="mh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Close">×</button></div>
-   <div class="mb"><p>${lead}</p><textarea id="sb" style="min-height:180px">${esc(body)}</textarea>
+   <div class="mb"><p>${lead}</p>${smsBody!=null?`<label><b>Text message</b><textarea id="ss2" style="min-height:90px">${esc(smsBody)}</textarea></label><b>Email</b>`:''}<textarea id="sb" style="min-height:180px">${esc(body)}</textarea>
    <p class="small muted">${phone?'Mobile: '+esc(phone):'No mobile number on file.'} ${email?' · Email: '+esc(email):' · No email on file.'}</p></div>
    <div class="mf"><span></span><div class="acts"><button class="btn" id="cp">Copy text</button>${sms?`<a class="btn" href="${esc(sms)}">Open in Messages</a>`:''}${mail?`<a class="btn pri" href="${esc(mail)}">Open in Email</a>`:''}<button class="btn" data-close>Done</button></div></div>`,{size:'sm'});
+  $$('a.btn',m).forEach(a=>a.onclick=e=>{e.preventDefault();const isSms=a.textContent.includes('Messages');const txt=isSms&&$('#ss2',m)?$('#ss2',m).value:$('#sb',m).value;
+    location.href=isSms?`sms:${tel}?&body=${encodeURIComponent(txt)}`:`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(txt)}`;});
   $('#cp',m).onclick=async()=>{try{await navigator.clipboard.writeText($('#sb',m).value);toast('Copied');}catch(e){$('#sb',m).select();toast('Select all and copy');}};
 }
 
@@ -795,13 +808,13 @@ VIEWS.client={nav:'clients',render(main,arg){
      ${o.notes?`<p class="small" style="white-space:pre-wrap;margin:4px 0">${esc(o.notes)}</p>`:''}
      ${(o.prev||[]).length?`<p class="small muted" style="margin:6px 0 2px">Earlier records for this ${o.prev.some(p=>!p.same)?'address':'client'}:</p>${o.prev.map(p=>`<p class="small" style="margin:2px 0">${esc([p.name,p.s1,(p.phones||[]).join(', '),p.notes].filter(Boolean).join(' · '))} <span class="muted">(${esc(p.src)})</span></p>`).join('')}`:''}</div>`;
   main.innerHTML=`<div class="head"><div><p class="small"><a href="#clients">Clients</a></p><h1>${esc(c.name)}${oldPill(c)}</h1><p>Client ${esc(c.code)} · ${esc(addr(c))}${c.inactive?' · Inactive':''}</p></div>
-   <div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="ed">Edit Client</button><a class="btn" href="${esc(mapUrl(c))}" target="_blank" rel="noopener">Map</a></div></div>
+   <div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="ed">Edit Client</button><button class="btn" id="stm">Statement</button><a class="btn" href="${esc(mapUrl(c))}" target="_blank" rel="noopener">Map</a></div></div>
    ${c.dup&&D.clients.get(String(c.dup))?`<div class="banner warn">This client shares a phone number with <a href="#client-${esc(c.dup)}">${esc(D.clients.get(String(c.dup)).name)} (client ${esc(c.dup)})</a>. They may be the same person.</div>`:''}
    <div class="grid g3" style="margin-bottom:16px">
     <div class="panel"><div class="sec">Client Details</div><dl class="kv">${kv('Phone',c.phone)}${kv('Mobile',c.mobile)}${kv('Fax',c.fax)}${kv('Email',c.email)}${kv('Account type',c.acct)}${kv('Contact method',c.comm)}${kv('Customer type',c.ctype)}${kv('Heard about us',c.ref)}${kv('Created',fmtD(c.created))}</dl>
      ${c.phone||c.mobile?`<p class="small">Call: <a href="tel:${esc((c.phone||c.mobile).replace(/[^\d+]/g,''))}">${esc(c.phone||c.mobile)}</a></p>`:''}</div>
     <div class="panel"><div class="sec">Custom Fields</div><dl class="kv">${kv('Square footage',c.sqft?c.sqft.toLocaleString()+' sq ft':c.sqftRaw)}${kv('Seal price',c.seal!=null?money(c.seal):null)}${kv('Crackfill price',c.cf!=null?money(c.cf):c.cfRaw)}${kv('Installation date',c.inst?fmtD(c.inst):null)}</dl>${c.notes?`<p class="small" style="white-space:pre-wrap">${esc(c.notes)}</p>`:''}${!c.sqft&&!c.seal&&!c.cf&&!c.inst&&!c.notes?'<p class="muted small">None recorded.</p>':''}</div>
-    <div class="panel"><div class="sec">Summary</div><dl class="kv"><dt>Jobs</dt><dd>${jobs.length}</dd><dt>Invoiced</dt><dd>${money(rev)}</dd><dt>Last job</dt><dd>${jobs[0]?esc(fmtD(jobs[0].start)+' · '+jobs[0].type):'—'}</dd></dl></div></div>
+    <div class="panel"><div class="sec">Summary</div><dl class="kv"><dt>Jobs</dt><dd>${jobs.length}</dd><dt>Invoiced</dt><dd>${money(rev)}</dd>${clientBalance(c)?`<dt>Balance due</dt><dd><b style="color:var(--bad)">${money(clientBalance(c))}</b></dd>`:''}<dt>Last job</dt><dd>${jobs[0]?esc(fmtD(jobs[0].start)+' · '+jobs[0].type):'—'}</dd></dl></div></div>
    <div class="grid g2" style="margin-bottom:16px">
     <div class="panel"><div class="sec">Contacts</div>${(c.contacts||[]).length?(c.contacts||[]).map(x=>`<p style="margin:4px 0"><b>${esc([x.f,x.l].filter(Boolean).join(' ')||'Contact')}</b>${x.main?' <span class="pill">Main</span>':''}<br><span class="small muted">${esc([x.p,x.m,x.e].filter(Boolean).join(' · '))}</span></p>`).join(''):'<p class="muted small">No extra contacts. Add one with Edit Client.</p>'}</div>
     <div class="panel"><div class="sec">Sites</div><p style="margin:4px 0"><b>Main</b><br><span class="small">${esc(addr(c))}</span></p>${sites.map(j=>`<p style="margin:4px 0"><b>${esc(j.site||'Other location')}</b><br><span class="small">${esc(addr(j))}</span></p>`).join('')}</div></div>
@@ -810,6 +823,7 @@ VIEWS.client={nav:'clients',render(main,arg){
     <div class="panel"><div class="sec">Old system call log (${calls.length.toLocaleString()})</div>${calls.length?`<div class="tw" style="margin-top:6px;max-height:360px;overflow:auto"><table><tbody>${calls.map(k=>`<tr><td class="nowrap">${esc(k[0]?fmtD(k[0]):'No date')}${k[1]?' '+esc(k[1]):''}</td><td>${k[2]==='in'?'In':k[2]==='out'?'Out':''}</td><td>${esc(k[3]||'')}${k[4]?`<br><span class="muted small">${esc(k[4])}</span>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">No calls recorded.</p>'}</div></div>`:''}
    <h2 style="margin:6px 0 10px">Job history</h2><div id="tbl"></div>`;
   $('#nj').onclick=()=>jobForm(null,{client:c});$('#ed').onclick=()=>clientForm(D.clients.get(arg));
+  $('#stm').onclick=()=>{const cc=D.clients.get(arg);if(!statementRows(cc).length){toast('No invoices for this client were made in this system yet');return;}sendDoc({title:'Statement for '+cc.name,make:()=>statementPdf(cc),email:cc.email,phone:cc.mobile,msgKey:'statementEmail',j:null,x:{client:cc,vals:{'Statement Balance':money(clientBalance(cc)),'Client Contact Person':cc.name,'Client Company Name':cc.name}}});};
   pagedTable($('#tbl'),{rows:jobs,state:{},onRow:j=>go('job-'+hashCode(j.code)),empty:'No jobs yet.',cols:[
     {k:'code',t:'Job',v:j=>j.code,n:1},{k:'start',t:'Start',v:j=>j.legacy?oldDate(j):fmtD(j.start),sv:j=>j.start||''},{k:'type',t:'Job Type',v:j=>j.type||'',h:j=>esc(j.type||'')+oldPill(j)},
     {k:'fw',t:'Fieldworker',v:j=>j.fw||''},{k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1},
@@ -823,7 +837,7 @@ VIEWS.jobs={render(main){
   const types=[...new Set([...C.jobTypes.map(t=>t.n),...(D.legacy.loaded?D.legacy.jobs.map(j=>j.type):[])])];
   main.innerHTML=`<div class="head"><div><h1>Jobs</h1><p id="cnt"></p></div><div class="acts"><button class="btn pri" id="nj">Create a Job</button>${canExport()?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
   <div class="filters"><input id="q" placeholder="Search client, address, job number, notes" value="${esc(jobsState.q)}" style="flex:2 1 240px;max-width:380px">
-   <select id="show">${opts([{v:'all',t:'All jobs'},{v:'active',t:'Active (not finished)'},{v:'toinv',t:'Finished, not invoiced'},{v:'inv',t:'Invoiced'},{v:'old',t:'Old system (Access) only'},{v:'new',t:'Without old-system jobs'}],jobsState.show)}</select>
+   <select id="show">${opts([{v:'all',t:'All jobs'},{v:'active',t:'Active (not finished)'},{v:'toinv',t:'Finished, not invoiced'},{v:'inv',t:'Invoiced'},{v:'unpaid',t:'Invoiced, balance due'},{v:'old',t:'Old system (Access) only'},{v:'new',t:'Without old-system jobs'}],jobsState.show)}</select>
    <select id="status">${opts(C.statuses.map(s=>s.n),jobsState.status,'Any status')}</select>
    <select id="type">${opts(types,jobsState.type,'Any job type')}</select>
    <select id="fw">${opts([{v:'__none',t:'Unassigned'},...cfg().fieldworkers.map(f=>f.n)],jobsState.fw,'Any fieldworker')}</select>
@@ -847,6 +861,7 @@ function filteredJobs(){
     if(s.show==='active'&&FINAL.has(j.status))return false;
     if(s.show==='toinv'&&!(j.status==='Finished'&&!j.inv))return false;
     if(s.show==='inv'&&!j.inv)return false;
+    if(s.show==='unpaid'&&!(tracksBalance(j)&&dueOf(j)>0))return false;
     if(s.show==='old'&&!j.legacy)return false;if(s.show==='new'&&j.legacy)return false;
     if(s.status&&j.status!==s.status)return false;if(s.type&&j.type!==s.type)return false;
     if(s.fw&&(s.fw==='__none'?j.fw:j.fw!==s.fw))return false;
@@ -877,12 +892,16 @@ VIEWS.job={nav:'jobs',render(main,arg){
    <div class="panel"><div class="sec">Job Details</div><dl class="kv">${kv('Job type',j.type)}${kv('Description',j.legacy?oldDesc(j):j.desc)}${kv('Special instructions',j.si)}${kv('Notes',j.notes)}</dl>
     <label style="display:block;margin-top:10px"><b>Completion notes</b><textarea id="cn">${esc(j.cn)}</textarea></label><p><button class="btn sm" id="savecn">Save notes</button></p></div>
    <div class="panel"><div class="sec">Items &amp; Pricing</div><div id="items"></div></div></div>
+  <div class="grid g2" style="margin-bottom:16px">
+   <div class="panel"><div class="sec">Proposal</div><div id="prop"></div></div>
+   <div class="panel"><div class="sec">Invoice &amp; payments</div><div id="bill"></div></div></div>
   <div class="grid g2">
    <div class="panel"><div class="sec">Photos, signatures &amp; files</div><div id="files"><p class="muted small">Loading…</p></div></div>
    <div class="panel"><div class="sec">Status history</div>${(j.hist||[]).length?`<div class="tw"><table><tbody>${[...j.hist].reverse().map(h=>`<tr><td class="nowrap">${esc(fmtDT(h.at))}</td><td>${pill(h.s)}</td><td class="muted small">${h.from?'from '+esc(h.from):''}${h.note?' · '+esc(h.note):''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Status changes made in this system are listed here. Jobs imported from Verizon Connect Work keep only their final status.</p>'}</div></div>`;
   $('#savecn').onclick=async()=>{const r=D.jobs.get(code);r.cn=$('#cn').value.trim()||undefined;await saveRecord('jobs',r);toast('Notes saved');};
   $$('[data-a]',main).forEach(b=>b.onclick=()=>jobAction(code,b.dataset.a,b));
   itemsEditor($('#items'),code);
+  proposalSummary($('#prop'),code);billingPanel($('#bill'),code);
   filesPanel($('#files'),code);
 }};
 function nextActions(j){
@@ -892,6 +911,7 @@ function nextActions(j){
   if(['Dispatched','Accepted','Work In Progress','In Progress'].includes(s))a.push({k:'finish',t:'Finish Job'});
   if(!j.inv&&['Finished','Work In Progress','In Progress','Accepted','Dispatched'].includes(s)&&(j.items||[]).length)a.push({k:'invoice',t:'Create Invoice'});
   if(j.inv)a.push({k:'invpdf',t:'Invoice PDF'});
+  if(tracksBalance(j)&&dueOf(j)>0)a.push({k:'pay',t:'Record payment'});
   return a;
 }
 async function jobAction(code,a,btn){
@@ -900,10 +920,9 @@ async function jobAction(code,a,btn){
   if(a==='dispatch'){if(!j.fw){toast('Assign a fieldworker first (Edit Job)');return jobForm(D.jobs.get(code));}setStatus(j,'Dispatched');await saveRecord('jobs',j);toast('Dispatched to '+j.fw);alertFieldworker(j);return;}
   if(a==='start'){setStatus(j,'Work In Progress');j.astart=j.astart||nowTS();await saveRecord('jobs',j);toast('Job started');return;}
   if(a==='finish'){setStatus(j,'Finished');j.afin=nowTS();await saveRecord('jobs',j);toast('Job finished');return;}
-  if(a==='invoice'){if(!(j.items||[]).length){toast('Add at least one item first');return;}
-    if(!await confirmBox('Create invoice',`Invoice ${j.cname} for ${money(jobTotal(j))}? The job will be marked Completed.`,'Create Invoice'))return;
-    j.inv=true;j.invDate=nowTS();setStatus(j,'Completed');await saveRecord('jobs',j);toast('Invoice created');pdfDoc(D.jobs.get(code),'invoice');return;}
-  if(a==='invpdf')return pdfDoc(j,'invoice');
+  if(a==='invoice')return invoiceForm(code);
+  if(a==='invpdf')return openPdf(()=>invoicePdf(D.jobs.get(code)));
+  if(a==='pay')return paymentForm(code);
   /* old-system entry with only a year typed: counted in revenue only when someone confirms the job was done */
   if(a==='countit'&&uncCountable(j)){j.wasUnc=j.unc;delete j.unc;j.inv=true;
     if(j.start)j.invDate=j.start;else{j.invDate=j.tw.slice(0,4)+'-01-01T00:00';j.yearOnly=1;j.estYear=1;}  /* undated: the year it was typed in */
@@ -911,17 +930,18 @@ async function jobAction(code,a,btn){
   if(a==='uncount'&&j.wasUnc){j.unc=j.wasUnc;delete j.wasUnc;delete j.inv;delete j.invDate;if(j.estYear){delete j.yearOnly;delete j.estYear;}await saveRecord('jobs',j,'not counted');toast('No longer counted in revenue');return;}
   if(a==='more'){
     const m=openModal(`<div class="mh"><h2>Job ${esc(code)}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="mb grid" style="gap:8px">
-      <button class="btn" data-m="proposal">Proposal PDF</button><button class="btn" data-m="follow">Create follow-up job (2ND CALL)</button><button class="btn" data-m="dup">Duplicate job</button>
+      <button class="btn" data-m="propform">Write / edit proposal</button><button class="btn" data-m="proposal">Proposal PDF</button><button class="btn" data-m="card">Job card PDF</button><button class="btn" data-m="follow">Create follow-up job (2ND CALL)</button><button class="btn" data-m="dup">Duplicate job</button>
       <button class="btn" data-m="alert">Send details to fieldworker</button><button class="btn" data-m="email">Send details to client</button>
       <label class="f"><span>Set status</span><select id="ss">${opts(withCurrent(cfg().statuses.map(s=>s.n),j.status),j.status)}</select></label>
       ${j.inv?'<button class="btn" data-m="uninv">Undo invoice</button>':''}<button class="btn bad" data-m="del">Delete job</button></div>`,{size:'sm'});
     $('#ss',m).onchange=async e=>{setStatus(j,e.target.value,'set by hand');await saveRecord('jobs',j);m.close();toast('Status set to '+e.target.value);};
     $$('[data-m]',m).forEach(b=>b.onclick=async()=>{const k=b.dataset.m;m.close();
-      if(k==='proposal'){pdfDoc(j,'proposal');if(j.propSent!=='Yes'){j.propSent='Yes';await saveRecord('jobs',j);}}
+      if(k==='propform')proposalForm(code);if(k==='card')openPdf(()=>jobCardPdf(D.jobs.get(code)));
+      if(k==='proposal'){openPdf(()=>proposalPdf(D.jobs.get(code)));if(j.propSent!=='Yes'){j.propSent='Yes';await saveRecord('jobs',j);}}
       if(k==='follow'){const c=D.clients.get(String(j.client));jobForm(null,{client:c,type:cfg().jobTypes.some(t=>t.n==='2ND CALL')?'2ND CALL':'Follow-up',fw:j.fw,date:addDays(todayStr(),1),follow:j});}
       if(k==='dup'){const c=D.clients.get(String(j.client));const n={...JSON.parse(JSON.stringify(j))};delete n.code;jobForm(null,{client:c,type:j.type,fw:j.fw});}
       if(k==='alert')alertFieldworker(j);if(k==='email')emailClient(j);
-      if(k==='uninv'){j.inv=false;delete j.invDate;setStatus(j,'Finished','invoice undone');await saveRecord('jobs',j);toast('Invoice removed');}
+      if(k==='uninv'){if((j.pays||[]).length&&!await confirmBox('Undo invoice',`This invoice has ${j.pays.length} payment(s) recorded. They stay on the job. Undo the invoice anyway?`,'Undo invoice',true))return;j.inv=false;delete j.invDate;delete j.invApp;setStatus(j,'Finished','invoice undone');await saveRecord('jobs',j);toast('Invoice removed');}
       if(k==='del'){if(await confirmBox('Delete job',`Delete job ${code} for ${j.cname}? It disappears from lists and reports.`,'Delete',true)){j.deleted=true;setStatus(j,'Cancelled','deleted');await saveRecord('jobs',j);toast('Job deleted');go('jobs');}}
     });
   }
@@ -964,7 +984,7 @@ VIEWS.scheduler={render(main){
   main.innerHTML=`<div class="head"><div><h1>Scheduler</h1><p>Week of ${esc(fmtD(ws))} · ${jobs.length} jobs · drag a job to move it</p></div>
    <div class="acts"><button class="btn" id="prev">‹ Previous</button><button class="btn" id="tw">This week</button><button class="btn" id="next">Next ›</button><input type="date" id="pick" value="${esc(ws)}" style="width:auto" aria-label="Go to date"><button class="btn pri" id="nj">Create a Job</button></div></div>
    <div class="tw"><div class="sch"><div class="h">Fieldworker</div>${days.map(d=>`<div class="h ${d===todayStr()?'today':''}">${DOW[pdate(d).getDay()]} ${+d.slice(8)} ${MON[+d.slice(5,7)-1]}</div>`).join('')}
-   ${all.map(fw=>`<div class="w">${esc(fw)}<div class="muted small">${jobs.filter(j=>(j.fw||'Unassigned')===fw).length} jobs</div></div>${days.map(d=>`<div class="c" data-fw="${esc(fw)}" data-d="${d}">${cell(fw,d).map(j=>`<button class="chip st-${statusKind(j.status)}" draggable="true" data-j="${esc(j.code)}"><b>${esc(fmtT(j.start))} ${esc(j.cname)}</b>${esc(j.type)}<br><span class="muted">${esc(j.city||'')} · ${esc(j.status)}</span></button>`).join('')}</div>`).join('')}`).join('')}</div></div>
+   ${all.map(fw=>`<div class="w">${esc(fw)}<div class="muted small">${jobs.filter(j=>(j.fw||'Unassigned')===fw).length} jobs</div></div>${days.map(d=>`<div class="c" data-fw="${esc(fw)}" data-d="${d}">${cell(fw,d).map(j=>`<button class="chip st-${statusKind(j.status)}" draggable="true" data-j="${esc(j.code)}"${typeColor(j.type)?` style="box-shadow:inset 4px 0 0 ${esc(typeColor(j.type))}"`:''}><b>${esc(fmtT(j.start))} ${esc(j.cname)}</b>${esc(j.type)}<br><span class="muted">${esc(j.city||'')} · ${esc(j.status)}</span></button>`).join('')}</div>`).join('')}`).join('')}</div></div>
    <p class="muted small">Tap an empty spot to book a job for that person and day. On a phone, tap a job and use Edit Job to move it.</p>`;
   $('#prev').onclick=()=>{schedState.week=addDays(ws,-7);route(false);};$('#next').onclick=()=>{schedState.week=addDays(ws,7);route(false);};
   $('#tw').onclick=()=>{schedState.week=weekStart(todayStr());route(false);};$('#pick').onchange=e=>{if(e.target.value){schedState.week=weekStart(e.target.value);route(false);}};
@@ -1017,6 +1037,7 @@ function fieldCard(j){
   if(j.status==='Dispatched')acts.push(['accept','Accept','pri'],['reject','Reject','']);
   if(['Dispatched','Accepted','Assigned','Not Dispatched'].includes(j.status))acts.push(['start','Start Job',j.status==='Accepted'?'pri':'']);
   if(['Work In Progress','In Progress','Accepted','Dispatched'].includes(j.status))acts.push(['finish','Finish Job',j.status==='Work In Progress'?'pri':'']);
+  if(j.pp||ESTIMATE_TYPES.test(j.type||''))acts.push(['prop',j.pp?'Proposal':'Write proposal','']);
   acts.push(['open','Details','']);
   return `<div class="fcard"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>${esc(fmtT(j.start))} · ${esc(j.cname)}</h3>${pill(j.status)}</div>
    <p style="margin:4px 0"><b>${esc(j.type)}</b> · Job ${esc(j.code)}${j.prio?' · <b style="color:var(--bad)">High priority</b>':''}</p>
@@ -1029,6 +1050,7 @@ function fieldCard(j){
 async function fieldAct(code,a){
   const j=JSON.parse(JSON.stringify(D.jobs.get(code)));
   if(a==='open')return go('job-'+hashCode(code));
+  if(a==='prop')return proposalForm(code);
   if(a==='accept'){setStatus(j,'Accepted');await saveRecord('jobs',j);toast('Accepted');return;}
   if(a==='reject'){if(!await confirmBox('Reject job',`Send job ${code} back to the office?`,'Reject',true))return;setStatus(j,'Rejected');await saveRecord('jobs',j);toast('Rejected');return;}
   if(a==='start'){setStatus(j,'Work In Progress');j.astart=nowTS();await saveRecord('jobs',j);toast('Started '+fmtT(j.astart));return;}
@@ -1093,26 +1115,356 @@ async function filesPanel(host,code,compact){
 
 /* ===== PDFs: proposal and invoice ===== */
 async function loadJsPDF(){if(window.jspdf)return window.jspdf.jsPDF;await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=res;s.onerror=rej;document.head.append(s);});return window.jspdf.jsPDF;}
-async function pdfDoc(j,kind){
-  let jsPDF;try{jsPDF=await loadJsPDF();}catch(e){toast('Could not load the PDF tool');return;}
-  const C=cfg().company;const doc=new jsPDF({unit:'pt',format:'letter'});const W=612;let y=56;
-  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(C.name||'Phillips Paving',48,y);
-  doc.setFontSize(20);doc.text(kind==='invoice'?'INVOICE':'PROPOSAL',W-48,y,{align:'right'});
-  doc.setFont('helvetica','normal');doc.setFontSize(10);y+=16;
-  [C.address,C.phone,C.email].filter(Boolean).forEach(l=>{doc.text(String(l),48,y);y+=13;});
-  let ry=72;[[kind==='invoice'?'Invoice #':'Proposal #',String(j.code)],['Date',fmtD(kind==='invoice'?(j.invDate||nowTS()):nowTS())],['Terms',(D.clients.get(String(j.client))||{}).acct||'Due Upon Receipt']].forEach(([a,b])=>{doc.text(a,W-200,ry);doc.text(b,W-48,ry,{align:'right'});ry+=13;});
-  y=Math.max(y,ry)+18;doc.setFont('helvetica','bold');doc.text(kind==='invoice'?'Bill to':'Prepared for',48,y);doc.setFont('helvetica','normal');y+=14;
-  [j.cname,j.s1,j.s2,[j.city,j.state,j.zip].filter(Boolean).join(' '),j.email,j.phone].filter(Boolean).forEach(l=>{doc.text(String(l),48,y);y+=13;});
-  y+=12;doc.setFont('helvetica','bold');doc.text('Work',48,y);doc.text('Qty',W-200,y,{align:'right'});doc.text('Price',W-120,y,{align:'right'});doc.text('Amount',W-48,y,{align:'right'});
-  y+=6;doc.line(48,y,W-48,y);y+=16;doc.setFont('helvetica','normal');
+/* invoice, proposal, statement and job card PDFs are in billing.js */
+
+
+/* ===== Billing and documents: invoices, payments, statements, proposals (contracts), job cards, message templates =====
+   Company-specific wording (contract terms, checklists, message texts) lives in the database settings, not in this file. */
+const MSG_KEYS=[
+  ['fwDispatchSms','Text to the fieldworker when a job is dispatched','sms'],
+  ['fwDispatchEmail','Email to the fieldworker when a job is dispatched','email'],
+  ['clientBookedSms','Text to the client with the appointment','sms'],
+  ['clientBookedEmail','Email to the client with the appointment','email'],
+  ['invoiceEmail','Email to the client with an invoice','email'],
+  ['proposalEmail','Email to the client with a proposal','email'],
+  ['jobDoneEmail','Email to the client when a job is done','email'],
+  ['statementEmail','Email to the client with a statement','email']];
+const MERGE_FIELDS=['Client Contact Person','Client Contact First Name','Client Company Name','Client Contact Info','Job Code','Job Type','Job Description','Job Address','Site Name','Job Start Time','Job Finish Time','Job Priority','Account Type','Field Worker','Created Date','Date Time Now','Company Name','Company Phone','Company Email','Invoice Number','Invoice Date','Invoice Total','Amount Paid','Amount Due','Total Sell Price','Statement Balance'];
+function billingDefaults(){return{
+  payTypes:['Cash','Check','Credit Card','Direct Deposit','Money Order','Other'].map(n=>({n,code:''})),
+  workPresets:[],
+  proposals:[{id:'std',n:'Proposal',title:['','Proposal/Agreement'],types:[],header:null,steps:[],subs:[],terms:['Total price due upon completion of work.','This proposal, once accepted, cannot be cancelled unless all expenses incurred are paid to seller.'],footer:'NO VERBAL AGREEMENT BINDING'}],
+  msgs:{
+    fwDispatchSms:{on:true,body:'Job {{Job Code}} has been dispatched to you. {{Client Contact Info}} Open the Field page for the details.'},
+    fwDispatchEmail:{on:true,subject:'New job {{Job Code}}: {{Job Type}}',body:'Dear {{Field Worker}},\n\nJob {{Job Code}} has been dispatched to you.\n\nClient site: {{Site Name}}\nJob type: {{Job Type}}\nAddress: {{Job Address}}\nDescription: {{Job Description}}\nStart: {{Job Start Time}}\nFinish: {{Job Finish Time}}\n\n{{Company Name}}'},
+    clientBookedSms:{on:true,body:'Dear {{Client Contact First Name}}, job {{Job Code}} is booked for {{Job Start Time}} at {{Job Address}}. For any questions please contact {{Company Name}} at {{Company Phone}}'},
+    clientBookedEmail:{on:true,subject:'{{Company Name}} appointment',body:'Dear {{Client Contact Person}},\n\nThis confirms your appointment:\n{{Job Type}}\n{{Job Start Time}}\n{{Job Address}}\n\nPlease call {{Company Phone}} with any questions.\n\n{{Company Name}}'},
+    invoiceEmail:{on:true,subject:'Invoice {{Invoice Number}} from {{Company Name}}',body:'Dear {{Client Contact Person}},\n\nJob {{Job Code}} has been invoiced on {{Invoice Date}}. Please see the attached invoice. The work performed:\n{{Job Description}}\n\nAmount due: {{Amount Due}}\n\nPlease let us know if we can do anything else for you.\n\nKind regards,\n{{Company Name}}'},
+    proposalEmail:{on:true,subject:'Your proposal from {{Company Name}}',body:'Dear {{Client Contact Person}},\n\nPlease see the attached proposal for {{Job Address}}.\nYour price: {{Total Sell Price}}\n\nThank you,\n{{Company Name}}'},
+    jobDoneEmail:{on:true,subject:'Job {{Job Code}} completed',body:'Dear {{Client Contact Person}},\n\nJob {{Job Code}} has been completed on {{Date Time Now}}. Please let us know if we can do anything else for you.\n\nKind regards,\n{{Company Name}}'},
+    statementEmail:{on:true,subject:'Statement from {{Company Name}}',body:'Dear {{Client Contact Person}},\n\nPlease see your attached statement. Balance due: {{Statement Balance}}\n\nThank you,\n{{Company Name}}'}}
+};}
+
+/* ---- money on a job ---- */
+function paidOf(j){return Math.round((j.pays||[]).reduce((s,p)=>s+(+p.a||0),0)*100)/100;}
+function dueOf(j){return Math.round((jobTotal(j)-paidOf(j))*100)/100;}
+/* balances are tracked for invoices made in this app, or any invoice with a payment recorded; older invoices were paid outside it */
+function tracksBalance(j){return !!(j.inv&&(j.invApp||(j.pays||[]).length));}
+function invNo(j){return j.invNo||String(j.code);}
+function payTypes(){return (cfg().payTypes||[]).map(p=>p.n).filter(Boolean);}
+function n2(n){return (+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function clientOf(j){return D.clients.get(String(j.client))||{};}
+
+/* ---- message templates with {{merge fields}} ---- */
+function msgTpl(k){const m=(cfg().msgs||{})[k]||billingDefaults().msgs[k]||{};return m;}
+function mergeVals(j,x={}){
+  const c=j?clientOf(j):(x.client||{});const C=cfg().company;j=j||{};
+  const main=(c.contacts||[]).find(k=>k.main)||{};const person=j.contact||[main.f,main.l].filter(Boolean).join(' ')||c.name||j.cname||'';
+  const tel=j.mobile||j.phone||c.mobile||c.phone||'';
+  return {'Client Contact Person':person,'Client Contact First Name':(main.f||person||'').split(/\s+/)[0],'Client Company Name':j.cname||c.name||'','Customer Name':j.cname||c.name||'',
+    'Client Contact Info':[j.cname,tel,addr(j)].filter(Boolean).join(', ')+'.','Job Code':j.code||'','Job Type':j.type||'','Job Description':j.desc||'','Job Address':addr(j),
+    'Site Name':j.site||'','Client Site Name':j.site||j.cname||'','Job Start Time':fmtDT(j.start),'Job Finish Time':fmtDT(j.finish),'Job Priority':j.prio?'High':'Normal',
+    'Account Type':c.acct||'','Field Worker':j.fw||'','Created Date':fmtD(j.created),'Date Time Now':fmtDT(nowTS()),'Company Name':C.name||'','Company Phone':C.phone||'','Company Email':C.email||'',
+    'Invoice Number':j.code?invNo(j):'','Invoice Date':fmtD(j.invDate),'Invoice Total':money(jobTotal(j)),'Amount Paid':money(paidOf(j)),'Amount Due':money(j.inv?dueOf(j):jobTotal(j)),
+    'Total Sell Price':money((j.pp&&j.pp.price!=null)?j.pp.price:jobTotal(j)),'Quote Addition Date':fmtD(nowTS()),'Added Admin Name':j.fw||C.name||'','Service Provider':j.fw||'',...x.vals};
+}
+function mergeText(t,j,x){const v=mergeVals(j,x);return String(t||'').replace(/\{\{\s*([^}]+?)\s*\}\}/g,(m,k)=>k in v?v[k]:m);}
+
+/* ---- PDF helpers ---- */
+function pdfName(kind,j,extra){return `${kind} ${extra||j.code} ${String(j.cname||j.name||'').replace(/[^\w ]+/g,'').trim()}.pdf`;}
+function companyLines(C){const cl=[C.address,C.city].filter(Boolean);return [...cl,C.phone?'P.: '+C.phone:'',C.email?'E.: '+C.email:''].filter(Boolean);}
+function custLines(c,j){return [[c.s1||j.s1,c.s2||j.s2].filter(Boolean).join(' '),[[c.city||j.city,c.state||j.state].filter(Boolean).join(', '),c.zip||j.zip].filter(Boolean).join(' '),(c.phone||j.phone)?'P.: '+(c.phone||j.phone):'',c.fax?'F.: '+c.fax:''].filter(Boolean);}
+function pdfKit(doc,fam='helvetica'){
+  const k={doc,W:612,H:792,L:50,R:562,
+    font(st,sz){doc.setFont(fam,st||'normal');if(sz)doc.setFontSize(sz);return k;},
+    t(s,x,y,o){doc.text(Array.isArray(s)?s.map(String):String(s??''),x,y,o);return k;},
+    wrap(s,w){return doc.splitTextToSize(String(s??''),w);},
+    bar(x,y,w,h,rgb){doc.setFillColor(...rgb);doc.rect(x,y,w,h,'F');return k;},
+    need(y,h,top=56){if(y+h>k.H-46){doc.addPage();return top;}return y;}};
+  return k;
+}
+function checkBox(doc,x,y,on){doc.setLineWidth(.8);doc.setDrawColor(0);doc.rect(x,y-8.5,9,9);if(on){doc.setLineWidth(1.4);doc.line(x+1.8,y-4,x+3.8,y-1.6);doc.line(x+3.8,y-1.6,x+7.6,y-7);doc.setLineWidth(.8);}}
+
+/* ---- invoice (laid out like the company's Standard Invoice) ---- */
+async function invoicePdf(j){
+  const jsPDF=await loadJsPDF();const C=cfg().company;const c=clientOf(j);const doc=new jsPDF({unit:'pt',format:'letter'});const K=pdfKit(doc);const {L,R}=K;
+  K.font('bold',18).t(C.name||'',L,62);K.font('normal',9.5);let y=78;for(const l of companyLines(C)){K.t(l,L,y);y+=12;}
+  K.font('bold',26).t('INVOICE',440,66,{align:'center'});K.font('normal',10);let ry=90;
+  for(const [a,b] of [['Invoice #',invNo(j)],['Invoice Date',fmtD(j.invDate||nowTS())],['Terms',c.acct||'Due Upon Receipt']]){K.t(a,432,ry,{align:'right'});K.t(b,440,ry);ry+=15;}
+  y=Math.max(y,ry)+12;K.font('normal',9.5).t('Invoice Submitted To:',L,y);y+=18;K.font('bold',15).t(j.cname||c.name,L,y);y+=14;K.font('normal',9.5);
+  for(const l of custLines(c,j)){K.t(l,L,y);y+=12;}
+  y+=16;const g=[69,69,69];K.bar(L,y,R-L,22,g);doc.setTextColor(255);K.font('bold',10).t('Job Code',L+110,y+14.5,{align:'center'}).t('Job Address',L+330,y+14.5,{align:'center'});doc.setTextColor(0);
+  y+=36;K.font('normal',9.5).t(String(j.code),L+8,y);const ja=K.wrap([j.site,addr(j)].filter(Boolean).join(', '),260);K.t(ja,L+230,y);y+=12*ja.length+12;
+  const notes=[j.desc,j.cn].filter(Boolean).join('\n');if(notes){K.font('bold',10).t('Job Notes :',L,y);const nl=K.wrap(notes,R-L-230);K.font('normal',9.5).t(nl,L+230,y);y+=12*nl.length+12;}
+  y=K.need(y,60);const cols=[[L,205,'Description','left'],[L+205,55,'Qty.','right'],[L+260,85,'Unit Price ($)','right'],[L+345,60,'Tax ($)','right'],[L+405,R-L-405,'Sub Total ($)','right']];
+  K.bar(L,y,R-L,22,g);doc.setTextColor(255);K.font('bold',10);for(const [x,w,h] of cols)K.t(h,x+w/2,y+14.5,{align:'center'});doc.setTextColor(0);y+=36;K.font('normal',9.5);
   const items=(j.items||[]).length?j.items:[{n:j.type||'Work',q:1,p:0}];
-  for(const it of items){const q=it.q==null?1:+it.q;const lines=doc.splitTextToSize(String(it.n||''),300);doc.text(lines,48,y);doc.text(String(q),W-200,y,{align:'right'});doc.text(money(+it.p||0),W-120,y,{align:'right'});doc.text(money((+it.p||0)*q),W-48,y,{align:'right'});y+=14*lines.length+4;}
-  y+=4;doc.line(W-250,y,W-48,y);y+=16;doc.setFont('helvetica','bold');doc.text('Total',W-120,y,{align:'right'});doc.text(money(jobTotal(j)),W-48,y,{align:'right'});doc.setFont('helvetica','normal');
-  y+=28;const body=[j.desc,j.sqft?`Area: ${j.sqft.toLocaleString()} sq ft`:null,kind==='invoice'?C.invoiceNote:'This proposal is valid for 30 days. Sign below to accept.'].filter(Boolean).join('\n\n');
-  doc.text(doc.splitTextToSize(body,W-96),48,y);
-  if(kind==='proposal'){y+=90;doc.line(48,y,280,y);doc.line(330,y,W-48,y);doc.setFontSize(9);doc.text('Customer signature',48,y+12);doc.text('Date',330,y+12);}
-  const name=`${kind==='invoice'?'Invoice':'Proposal'} ${j.code} ${String(j.cname||'').replace(/[^\w ]+/g,'').trim()}.pdf`;
-  await saveFile(name,doc.output('blob'));
+  for(const it of items){const q=it.q==null?1:+it.q;const dl=K.wrap(it.n,195);y=K.need(y,12*dl.length+8);K.t(dl,L+6,y);
+    K.t(String(q),L+255,y,{align:'right'}).t(n2(it.p),L+340,y,{align:'right'}).t('0.00',L+400,y,{align:'right'}).t(n2((+it.p||0)*q),R-6,y,{align:'right'});y+=12*dl.length+8;}
+  y=K.need(y,130);const bx=L+320;const rows=[['Total:',n2(jobTotal(j)),0,[217,217,217]],['(+) Tax:','0.00',0,[217,217,217]],['Grand Total:',n2(jobTotal(j)),1,[191,191,191]],['Amount Paid:',n2(paidOf(j)),0,[191,191,191]],['Amount Due:',n2(dueOf(j)),1,[191,191,191]]];
+  for(const [a,b,bold,rgb] of rows){K.bar(bx,y,R-bx,22,rgb);K.font(bold?'bold':'normal',10).t(a,bx+86,y+14.5,{align:'right'}).t('$ '+b,R-6,y+14.5,{align:'right'});y+=23;}
+  y+=18;const inote=j.invNote!=null?j.invNote:(C.invoiceNote||'');if(inote){y=K.need(y,40);K.font('bold',10).t('Invoice Notes :',L,y);const il=K.wrap(inote,R-L-230);K.font('normal',9.5).t(il,L+230,y);y+=12*il.length+14;}
+  const sig=j.pp&&j.pp.sig;if(sig){y=K.need(y,60);K.font('bold',10).t('Signature:',L,y+20);try{doc.addImage(sig,'PNG',L+230,y,120,36);}catch(e){}K.t('Date:',L+370,y+20);K.font('normal',9.5).t(fmtD(j.pp.sigAt),L+405,y+20);y+=48;}
+  /* payment stub */
+  let sy=Math.max(y+20,K.H-206);if(sy+170>K.H){doc.addPage();sy=60;}
+  doc.setLineDashPattern([4,3],0);doc.line(L,sy,R,sy);doc.setLineDashPattern([],0);sy+=34;
+  K.font('normal',17).t('PAYMENT STUB',L+20,sy);let ly=sy+18;K.font('normal',9.5).t(C.name||'',L,ly);ly+=12;for(const l of companyLines(C)){K.t(l,L,ly);ly+=12;}
+  let my=sy-14;for(const [a,b] of [['Client',j.cname||c.name],['Client Phone',c.phone||j.phone||''],['Invoice #',invNo(j)],['Invoice Date',fmtD(j.invDate||nowTS())],['Amount Paid','$ '+n2(paidOf(j))],['Amount Due','$ '+n2(dueOf(j))],['Amount Enclosed','']]){K.font('normal',10.5).t(a,330,my);K.t(b,440,my);my+=19;}
+  doc.line(440,my-17,R,my-17);
+  return {blob:doc.output('blob'),name:pdfName('Invoice',j,invNo(j))};
+}
+
+/* ---- client statement: tracked invoices and payments with a running balance ---- */
+function statementRows(c){
+  const jobs=(D.byClient.get(String(c.code))||[]).filter(j=>tracksBalance(j)&&!j.deleted);const acts=[];
+  for(const j of jobs){acts.push({d:(j.invDate||'').slice(0,10),t:`Invoice ${invNo(j)} · ${j.type||''}`,inv:jobTotal(j),pay:0});for(const p of j.pays||[])acts.push({d:p.d,t:`Payment${p.t?' · '+p.t:''}${p.ref?' '+p.ref:''} (invoice ${invNo(j)})`,inv:0,pay:+p.a||0});}
+  acts.sort((a,b)=>a.d.localeCompare(b.d)||b.inv-a.inv);let bal=0;for(const a of acts){bal+=a.inv-a.pay;a.bal=Math.round(bal*100)/100;}return acts;
+}
+async function statementPdf(c){
+  const acts=statementRows(c);const jsPDF=await loadJsPDF();const C=cfg().company;const doc=new jsPDF({unit:'pt',format:'letter'});const K=pdfKit(doc);const {L,R}=K;
+  K.font('bold',18).t(C.name||'',L,62);K.font('normal',9.5);let y=78;for(const l of companyLines(C)){K.t(l,L,y);y+=12;}
+  K.font('bold',26).t('STATEMENT',440,66,{align:'center'});K.font('normal',10).t('Statement Date',432,90,{align:'right'}).t(fmtD(nowTS()),440,90);
+  y=Math.max(y,96)+12;K.font('normal',9.5).t('Statement For:',L,y);y+=18;K.font('bold',15).t(c.name,L,y);y+=14;K.font('normal',9.5);for(const l of custLines(c,{})){K.t(l,L,y);y+=12;}
+  y+=16;const g=[69,69,69];K.bar(L,y,R-L,22,g);doc.setTextColor(255);K.font('bold',10);
+  for(const [h,x,a] of [['Date',L+6,'left'],['Activity',L+80,'left'],['Invoice Amount ($)',L+355,'right'],['Payments ($)',L+430,'right'],['Balance ($)',R-6,'right']])K.t(h,x,y+14.5,{align:a});doc.setTextColor(0);y+=36;K.font('normal',9.5);
+  for(const a of acts){const tl=K.wrap(a.t,190);y=K.need(y,12*tl.length+8);K.t(fmtD(a.d),L+6,y).t(tl,L+80,y);if(a.inv)K.t(n2(a.inv),L+355,y,{align:'right'});if(a.pay)K.t(n2(a.pay),L+430,y,{align:'right'});K.t(n2(a.bal),R-6,y,{align:'right'});y+=12*tl.length+8;}
+  if(!acts.length){K.t('No invoices recorded in this system.',L+6,y);y+=20;}
+  const bal=acts.length?acts[acts.length-1].bal:0;y=K.need(y+6,60);const bx=L+345;
+  for(const [a,b,rgb] of [['Credit:',n2(Math.max(0,-bal)),[217,217,217]],['Balance Due:',n2(Math.max(0,bal)),[191,191,191]]]){K.bar(bx,y,R-bx,22,rgb);K.font('bold',10).t(a,bx+70,y+14.5,{align:'right'}).t('$ '+b,R-6,y+14.5,{align:'right'});y+=23;}
+  return {blob:doc.output('blob'),name:pdfName('Statement',c,fmtD(nowTS()).replace(/,/g,'')),bal};
+}
+
+/* ---- job card (crew sheet) ---- */
+async function jobCardPdf(j){
+  const jsPDF=await loadJsPDF();const C=cfg().company;const c=clientOf(j);const doc=new jsPDF({unit:'pt',format:'letter'});const K=pdfKit(doc);const {L,R}=K;
+  K.font('bold',22).t('Job Card',L,62);K.font('bold',12).t(C.name||'',R,58,{align:'right'});K.font('normal',9.5);let ry=72;for(const l of companyLines(C)){K.t(l,R,ry,{align:'right'});ry+=12;}
+  let y=Math.max(96,ry)+10;K.font('bold',13).t(j.cname||c.name,L,y);y+=14;K.font('normal',9.5);for(const l of [...custLines(c,j),c.email||j.email?'E.: '+(c.email||j.email):''].filter(Boolean)){K.t(l,L,y);y+=12;}
+  let ky=Math.max(96,ry)+10;for(const [a,b] of [['Contact Person:',j.contact||''],['Customer Type:',c.ctype||''],['Account Type:',c.acct||''],['Date:',fmtD(j.start)],['Fieldworker:',j.fw||''],['Job #:',j.code],['Type:',j.type||''],['Priority:',j.prio?'High':'Normal'],['Status:',j.status||''],['Invoiced:',j.inv?'Yes':'No']]){K.font('bold',9.5).t(a,360,ky);K.font('normal',9.5).t(b,440,ky);ky+=12;}
+  y=Math.max(y,ky)+12;const g=[69,69,69];K.bar(L,y,R-L,20,g);doc.setTextColor(255);K.font('bold',10).t('Scheduled',L+6,y+13.5).t('Actual',L+190,y+13.5).t('Site Address',L+340,y+13.5);doc.setTextColor(0);y+=32;
+  K.font('normal',9.5).t([fmtDT(j.start),fmtDT(j.finish)],L+6,y).t([fmtDT(j.astart)||'—',fmtDT(j.afin)||'—'],L+190,y);const sa=K.wrap([j.site,addr(j)].filter(Boolean).join(', '),R-L-340);K.t(sa,L+340,y);y+=Math.max(26,12*sa.length+6);
+  y+=6;K.bar(L,y,R-L,20,g);doc.setTextColor(255);K.font('bold',10).t('Qty',L+6,y+13.5).t('Products & Services',L+50,y+13.5).t('Unit Price ($)',L+400,y+13.5,{align:'right'}).t('Sub Total ($)',R-6,y+13.5,{align:'right'});doc.setTextColor(0);y+=32;K.font('normal',9.5);
+  for(const it of j.items||[]){const q=it.q==null?1:+it.q;const dl=K.wrap(it.n,300);y=K.need(y,12*dl.length+6);K.t(String(q),L+6,y).t(dl,L+50,y).t(n2(it.p),L+400,y,{align:'right'}).t(n2((+it.p||0)*q),R-6,y,{align:'right'});y+=12*dl.length+6;}
+  K.font('bold',10).t('Total: $ '+n2(jobTotal(j)),R-6,y+4,{align:'right'});y+=24;
+  const P=j.pp||{};const T=propTemplate(j,P.tpl);const done=(T.steps||[]).filter(s=>P.ans&&P.ans[s.id]&&P.ans[s.id]!=='No');
+  const sect=[['Description',j.desc],['Special instructions',j.si],['Work to be done',P.work],['Checklist',done.map(s=>'• '+s.t+(s.opts&&P.ans[s.id]!=='Yes'?(/:\s*$/.test(s.t)?' ':': ')+P.ans[s.id]:'')).join('\n')],...(T.subs||[]).map(s=>[s.t,P.sub&&P.sub[s.id]]),['Completed notes',j.cn],['Notes',j.notes],
+    ['Job custom fields',[j.okNoAppt&&'OK without call/appointment: '+j.okNoAppt,j.contacted&&'Text or called customer: '+j.contacted,j.lookedAt&&'Job looked at: '+j.lookedAt,j.propSent&&'Proposal sent: '+j.propSent,j.sqft&&'Square footage: '+j.sqft,j.add&&'Additional details: '+j.add].filter(Boolean).join('\n')]];
+  for(const [a,b] of sect){if(!b)continue;const bl=K.wrap(b,R-L-130);K.font('bold',9.5);const al=K.wrap(a+':',120);const n=Math.max(bl.length,al.length);y=K.need(y,12*n+10);K.t(al,L,y);K.font('normal',9.5).t(bl,L+130,y);y+=12*n+8;}
+  y=K.need(y+10,60);K.font('bold',9.5).t('Customer Signature:',L,y+24);if(P.sig){try{doc.addImage(P.sig,'PNG',L+130,y,120,36);}catch(e){}}doc.line(L+130,y+38,L+330,y+38);K.t('Date:',L+350,y+24);K.font('normal',9.5).t(P.sig?fmtD(P.sigAt):'',L+385,y+24);
+  return {blob:doc.output('blob'),name:pdfName('Job card',j)};
+}
+
+/* ---- proposal / agreement (the company's own contract layout) ---- */
+function propTemplate(j,id){
+  const list=cfg().proposals&&cfg().proposals.length?cfg().proposals:billingDefaults().proposals;
+  if(id){const t=list.find(t=>t.id===id);if(t)return t;}
+  const ty=j&&j.type;const hit=list.find(t=>(t.types||[]).includes(ty));if(hit)return hit;
+  if(j&&j.followOf){const f=D.jobs.get(String(j.followOf));if(f&&f.pp&&f.pp.tpl){const t=list.find(t=>t.id===f.pp.tpl);if(t)return t;}const h2=f&&list.find(t=>(t.types||[]).includes(f.type));if(h2)return h2;}
+  return list.find(t=>t.match&&new RegExp(t.match,'i').test(ty||''))||list[0];
+}
+function ordinal(n){const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
+async function proposalPdf(j){
+  const jsPDF=await loadJsPDF();const C=cfg().company;const c=clientOf(j);const P=j.pp||{};const T=propTemplate(j,P.tpl);
+  const doc=new jsPDF({unit:'pt',format:'letter'});const K=pdfKit(doc,'times');const {L,R,W}=K;
+  const hl=T.header&&T.header.left&&T.header.left.length?T.header.left:[C.name,C.phone?'Phone: '+C.phone:'',C.fax?'Fax: '+C.fax:''].filter(Boolean);
+  const hr=T.header&&T.header.right&&T.header.right.length?T.header.right:[C.address,C.city,C.email].filter(Boolean);
+  K.font('bold',15).t(hl[0]||'',L,54);K.font('italic',11);hl.slice(1).forEach((l,i)=>K.t(l,L,68+i*13));
+  hr.forEach((l,i)=>{K.font(i===hr.length-1&&/@/.test(l)?'italic':'normal',11).t(l,R,52+i*13,{align:'right'});});
+  const tt=T.title||['','Proposal/Agreement'];K.font('bold',17).t(tt[0]||'',W/2-8,58,{align:'center'});K.font('bolditalic',14).t(tt[1]||'',W/2-8,76,{align:'center'});
+  const d=pdate((P.date||todayStr()));let y=118;
+  const seg=(parts,yy)=>{let w=0;for(const [s,st] of parts){K.font(st,11);w+=doc.getTextWidth(s);}let x=W/2-w/2;for(const [s,st] of parts){K.font(st,11).t(s,x,yy);x+=doc.getTextWidth(s);}};
+  seg([['Made this ','bold'],[ordinal(d.getDate()),'normal'],['  day of  ','bold'],[`${['January','February','March','April','May','June','July','August','September','October','November','December'][d.getMonth()]}, ${d.getFullYear()}`,'normal'],['  by and between','bold']],y);
+  y+=24;K.font('bold',13).t(C.name||'',W/2,y,{align:'center'});y+=14;K.font('bold',9).t('Seller',W/2,y,{align:'center'});
+  y+=26;K.font('bold',11).t('And',L,y);K.font('normal',11).t(j.cname||c.name||'',L+250,y,{align:'center'}).t(phoneFmt(j.phone||j.mobile||c.phone||c.mobile||''),R-80,y,{align:'center'});
+  doc.setLineWidth(.6);doc.line(L+120,y+4,L+380,y+4);doc.line(R-150,y+4,R,y+4);K.font('normal',9).t('Customer Name',L+250,y+15,{align:'center'}).t('Phone Number',R-80,y+15,{align:'center'});
+  y+=38;K.font('bold',11).t('Address:',L,y);K.font('normal',11).t([j.s1,j.s2,[j.city,j.state].filter(Boolean).join(', '),j.zip].filter(Boolean).join(' '),L+150,y);
+  y+=20;K.font('bold',11).t('Work To Be Done:',L,y);const wl=K.wrap(P.work||'',R-L-150);K.font('normal',11).t(wl,L+150,y);y+=14*Math.max(1,wl.length)+16;
+  const LW=300,RX=L+322,RW=R-RX;K.font('bold',11).t('INSTRUCTIONS',L+LW/2-10,y,{align:'center'}).t('SPECIAL INSTRUCTIONS',RX+RW/2,y,{align:'center'});y+=22;
+  /* right column: special instructions, extra answers, then prices */
+  let r=y;const rt=(s,st='normal',sz=10.5)=>{if(!s)return;const l=K.wrap(s,RW);K.font(st,sz).t(l,RX,r);r+=13*l.length+6;};
+  rt(j.desc);rt(j.add);for(const s of T.subs||[]){const v=P.sub&&P.sub[s.id];if(v)rt(`${s.t}: ${v}`);}r+=14;
+  const price=P.price!=null?P.price:jobTotal(j);const ml=P.ml!=null?P.ml:price;
+  for(const [a,b] of [['Total for materials and labor:','$'+n2(ml)],['Available discounts:',P.disc||''],['Your price:','$'+n2(price)]]){K.font('bold',11).t(a,RX,r);r+=14;K.font('normal',11).t(b,RX,r);r+=20;}
+  /* left column: the checklist */
+  let l=y;const ans=P.ans||{};
+  for(const s of T.steps||[]){const lab=K.wrap(s.t,LW-18);l=K.need(l,14*lab.length+(s.opts?16*s.opts.length:0)+6);const on=!!ans[s.id]&&ans[s.id]!=='No';checkBox(doc,L,l,on);K.font('normal',10.5).t(lab,L+16,l);l+=13*lab.length+5;
+    if(s.opts)for(const o of s.opts){checkBox(doc,L+22,l,ans[s.id]===o);const ol=K.wrap(o,LW-44);K.t(ol,L+38,l);l+=13*ol.length+4;}}
+  y=Math.max(l,doc.getNumberOfPages()>1?0:r)+14;
+  /* terms */
+  y=K.need(y,40);K.font('bold',12).t('Customer Awareness',W/2,y,{align:'center'});y+=16;
+  for(const t of T.terms||[]){const tl=K.wrap(t,R-L-18);y=K.need(y,11.5*tl.length+4);K.font('normal',9.5).t('•',L+2,y).t(tl,L+14,y);y+=11.5*tl.length+3;}
+  y=K.need(y+8,150);K.font('bold',12).t(T.footer||'NO VERBAL AGREEMENT BINDING',W/2,y+6,{align:'center'});y+=48;
+  K.font('normal',11).t(P.seller||j.fw||'',L+100,y,{align:'center'});if(P.sig){try{doc.addImage(P.sig,'PNG',R-210,y-38,150,45);}catch(e){}}
+  doc.line(L,y+4,L+200,y+4);doc.line(R-230,y+4,R,y+4);K.font('normal',9.5).t('Name of Seller',L+100,y+16,{align:'center'}).t('Client Signature',R-115,y+16,{align:'center'});
+  y+=36;K.font('normal',10.5).t('Client Name: '+(P.sigName||''),R-230,y);
+  y+=26;K.t('Price subject to change if not accepted prior to',L,y);K.font('bold',10.5).t(P.acceptBy?fmtD(P.acceptBy):'',L+215,y);
+  y+=16;K.font('normal',10.5).t('Price subject to change if not installed prior to',L,y);K.font('bold',10.5).t(P.installBy?fmtD(P.installBy):'',L+215,y);
+  return {blob:doc.output('blob'),name:pdfName('Proposal',j)};
+}
+
+/* ---- send a document: share sheet (phones attach the PDF), download, or open email/text with the message ---- */
+async function sendDoc({title,make,email,phone,msgKey,j,x}){
+  let pdf;try{pdf=await make();}catch(e){console.error(e);toast('Could not make the PDF');return;}
+  const t=msgTpl(msgKey);const subject=mergeText(t.subject||title,j,x),body=mergeText(t.body||'',j,x);
+  const file=new File([pdf.blob],pdf.name,{type:'application/pdf'});const canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const m=openModal(`<div class="mh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Close">×</button></div>
+   <div class="mb"><p class="small muted">${esc(pdf.name)}</p><label class="f"><span>Subject</span><input id="sdS" value="${esc(subject)}"></label><textarea id="sdB" style="min-height:170px">${esc(body)}</textarea>
+   <p class="small muted">${email?'Email: '+esc(email):'No email on file.'}${phone?' · Mobile: '+esc(phone):''}${canShare?'':' · Email links cannot attach files: download the PDF and attach it.'}</p></div>
+   <div class="mf"><span></span><div class="acts">${canShare?'<button class="btn pri" id="sdShare">Share PDF…</button>':''}<button class="btn" id="sdDl">Download PDF</button>${email?'<button class="btn" id="sdMail">Open in Email</button>':''}<button class="btn" id="sdCp">Copy text</button><button class="btn" data-close>Done</button></div></div>`,{size:'sm'});
+  const sh=$('#sdShare',m);if(sh)sh.onclick=async()=>{try{await navigator.share({files:[file],title:$('#sdS',m).value,text:$('#sdB',m).value});}catch(e){if(e.name!=='AbortError')toast('Sharing failed: '+e.message);}};
+  $('#sdDl',m).onclick=()=>saveFile(pdf.name,pdf.blob);
+  const ml=$('#sdMail',m);if(ml)ml.onclick=()=>{location.href=`mailto:${email}?subject=${encodeURIComponent($('#sdS',m).value)}&body=${encodeURIComponent($('#sdB',m).value)}`;};
+  $('#sdCp',m).onclick=async()=>{try{await navigator.clipboard.writeText($('#sdB',m).value);toast('Copied');}catch(e){$('#sdB',m).select();}};
+  return pdf;
+}
+async function openPdf(make){try{const p=await make();await saveFile(p.name,p.blob);}catch(e){console.error(e);toast('Could not make the PDF');}}
+
+/* ---- invoice + payments panel on the job page ---- */
+function billingPanel(host,code){
+  const j=D.jobs.get(code);const ed=Store.canEdit!==false;
+  if(!j.inv){host.innerHTML=`<p class="muted small">Not invoiced yet. ${(j.items||[]).length?'Use Create Invoice when the work is done.':'Add the items first, then Create Invoice.'}</p>${ed&&(j.items||[]).length?'<button class="btn sm pri" id="bpInv">Create Invoice</button>':''}`;
+    const b=$('#bpInv',host);if(b)b.onclick=()=>invoiceForm(code);return;}
+  const tr=tracksBalance(j),due=dueOf(j);
+  host.innerHTML=`<dl class="kv"><dt>Invoice #</dt><dd>${esc(invNo(j))}</dd><dt>Invoice date</dt><dd>${esc(j.invDate?fmtD(j.invDate):'Not recorded')}</dd><dt>Total</dt><dd>${money(jobTotal(j))}</dd>
+    ${tr?`<dt>Paid</dt><dd>${money(paidOf(j))}</dd><dt>Balance due</dt><dd><b style="color:${due>0?'var(--bad)':'var(--ok,inherit)'}">${due>0?money(due):due<0?'Overpaid '+money(-due):'Paid in full'}</b></dd>`:''}</dl>
+   ${tr?'':'<p class="small muted">Invoiced before this system, so payments were not tracked. Record a payment to start tracking this invoice.</p>'}
+   ${(j.pays||[]).length?`<div class="tw" style="margin:8px 0"><table><thead><tr><th>Date</th><th>Type</th><th>Ref</th><th class="n">Amount</th>${ed?'<th></th>':''}</tr></thead><tbody>${j.pays.map((p,i)=>`<tr><td class="nowrap">${esc(fmtD(p.d))}</td><td>${esc(p.t||'')}</td><td>${esc([p.ref,p.note].filter(Boolean).join(' · '))}</td><td class="n">${money(+p.a||0)}</td>${ed?`<td><button class="btn sm" data-pdel="${i}" aria-label="Remove payment">✕</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:''}
+   ${j.invNote?`<p class="small" style="white-space:pre-wrap"><b>Invoice notes:</b> ${esc(j.invNote)}</p>`:''}
+   <div class="acts" style="flex-wrap:wrap">${ed?'<button class="btn sm pri" id="bpPay">Record payment</button>':''}<button class="btn sm" id="bpPdf">Invoice PDF</button><button class="btn sm" id="bpSend">Email / share invoice</button>${ed?'<button class="btn sm" id="bpEd">Edit invoice</button>':''}</div>`;
+  const on=(id,f)=>{const b=$('#'+id,host);if(b)b.onclick=f;};
+  on('bpPay',()=>paymentForm(code));on('bpPdf',()=>openPdf(()=>invoicePdf(D.jobs.get(code))));on('bpEd',()=>invoiceForm(code));
+  on('bpSend',()=>{const j=D.jobs.get(code);const c=clientOf(j);sendDoc({title:'Send invoice '+invNo(j),make:()=>invoicePdf(j),email:j.email||c.email,phone:j.mobile||c.mobile,msgKey:'invoiceEmail',j});});
+  $$('[data-pdel]',host).forEach(b=>b.onclick=async()=>{const r=JSON.parse(JSON.stringify(D.jobs.get(code)));const p=r.pays[+b.dataset.pdel];
+    if(!await confirmBox('Remove payment',`Remove the ${money(+p.a||0)} payment from ${fmtD(p.d)}?`,'Remove',true))return;r.pays.splice(+b.dataset.pdel,1);if(!r.pays.length)delete r.pays;await saveRecord('jobs',r,'payment removed');toast('Payment removed');});
+}
+function invoiceForm(code){
+  const j=JSON.parse(JSON.stringify(D.jobs.get(code)));const isNew=!j.inv;const C=cfg().company;
+  if(isNew&&!(j.items||[]).length){toast('Add at least one item first');return;}
+  const m=openModal(`<form id="ivf"><div class="mh"><h2>${isNew?'Create invoice':'Edit invoice'} · Job ${esc(code)}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="mb">
+   <p>${esc(j.cname)} · total <b>${money(jobTotal(j))}</b></p>
+   <label class="f"><span>Invoice #</span><input name="no" value="${esc(invNo(j))}"></label>
+   <label class="f"><span>Invoice date</span><input type="date" name="d" value="${esc((j.invDate||todayStr()).slice(0,10))}" required></label>
+   <label class="f top"><span>Invoice notes</span><textarea name="note">${esc(j.invNote!=null?j.invNote:(C.invoiceNote||''))}</textarea></label>
+   ${isNew?`<label class="f"><span>Paid now?</span><select name="paid">${opts([{v:'',t:'Not yet'},...payTypes().map(t=>({v:t,t:'Paid in full by '+t}))],'')}</select></label><label class="f"><span>Check # / reference</span><input name="ref" placeholder="optional"></label>`:''}
+   ${isNew?'<p class="small muted">The job will be marked Completed.</p>':''}</div>
+   <div class="mf"><span></span><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">${isNew?'Create Invoice':'Save'}</button></div></div></form>`,{size:'sm'});
+  $('#ivf',m).onsubmit=async e=>{e.preventDefault();const f=e.target;
+    j.invNo=f.no.value.trim()&&f.no.value.trim()!==String(j.code)?f.no.value.trim():undefined;j.invDate=f.d.value+(j.invDate&&j.invDate.slice(0,10)===f.d.value?j.invDate.slice(10):'T'+nowTS().slice(11));
+    j.invNote=f.note.value.trim()===(C.invoiceNote||'').trim()?undefined:f.note.value.trim();
+    if(isNew){j.inv=true;j.invApp=true;setStatus(j,'Completed','invoiced');if(f.paid.value)(j.pays=j.pays||[]).push({id:uid(),d:f.d.value,a:jobTotal(j),t:f.paid.value,ref:f.ref.value.trim()||undefined,by:Store.uid||null});}
+    await saveRecord('jobs',j,isNew?'invoiced':'invoice edited');m.close();toast(isNew?'Invoice created':'Invoice saved');
+    if(isNew){const c=clientOf(j);sendDoc({title:'Invoice '+invNo(j)+' created',make:()=>invoicePdf(D.jobs.get(code)),email:j.email||c.email,phone:j.mobile||c.mobile,msgKey:'invoiceEmail',j:D.jobs.get(code)});}};
+}
+function paymentForm(code){
+  const j=JSON.parse(JSON.stringify(D.jobs.get(code)));const due=dueOf(j);
+  const m=openModal(`<form id="pyf"><div class="mh"><h2>Record payment · Invoice ${esc(invNo(j))}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="mb">
+   <p>${esc(j.cname)} · balance due <b>${money(tracksBalance(j)?due:jobTotal(j))}</b></p>
+   <label class="f"><span>Date</span><input type="date" name="d" value="${todayStr()}" required></label>
+   <label class="f"><span>Amount ($)</span><input name="a" inputmode="decimal" value="${esc(n2(tracksBalance(j)?Math.max(0,due):jobTotal(j)).replace(/,/g,''))}" required></label>
+   <label class="f"><span>Payment type</span><select name="t">${opts(payTypes(),'Check')}</select></label>
+   <label class="f"><span>Check # / reference</span><input name="ref" placeholder="optional"></label>
+   <label class="f"><span>Note</span><input name="note" placeholder="optional"></label></div>
+   <div class="mf"><span></span><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Save payment</button></div></div></form>`,{size:'sm'});
+  $('#pyf',m).onsubmit=async e=>{e.preventDefault();const f=e.target;const a=num(f.a.value);if(!a){toast('Enter the amount');return;}
+    if(!tracksBalance(j))j.invApp=true;(j.pays=j.pays||[]).push({id:uid(),d:f.d.value,a,t:f.t.value,ref:f.ref.value.trim()||undefined,note:f.note.value.trim()||undefined,by:Store.uid||null});
+    await saveRecord('jobs',j,'payment');m.close();const left=dueOf(j);toast(left<=0?'Paid in full':`Payment saved · ${money(left)} still due`);};
+}
+function clientBalance(c){return (D.byClient.get(String(c.code))||[]).filter(j=>tracksBalance(j)&&!j.deleted).reduce((s,j)=>s+dueOf(j),0);}
+
+/* ---- proposal form: work to be done, checklist, prices, dates, customer signature ---- */
+function proposalForm(code){
+  const j0=D.jobs.get(code);const j=JSON.parse(JSON.stringify(j0));const P=j.pp=j.pp||{};const list=cfg().proposals&&cfg().proposals.length?cfg().proposals:billingDefaults().proposals;
+  let T=propTemplate(j,P.tpl);const presets=cfg().workPresets||[];
+  const m=openModal(`<form id="ppf"><div class="mh"><h2>Proposal · Job ${esc(code)} · ${esc(j.cname)}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="mb" id="ppb"></div>
+   <div class="mf"><span></span><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn" id="ppPdf">Save &amp; PDF</button><button type="button" class="btn" id="ppSend">Save &amp; send</button><button class="btn pri">Save</button></div></div></form>`);
+  const body=$('#ppb',m);
+  const draw=()=>{const ans=P.ans||{};const price=P.price!=null?P.price:(jobTotal(j)||'');
+    body.innerHTML=`${list.length>1?`<label class="f"><span>Form</span><select name="tpl">${opts(list.map(t=>({v:t.id,t:t.n})),T.id)}</select></label>`:''}
+     <label class="f"><span>Work to be done</span><input name="work" list="ppw" value="${esc(P.work||'')}" placeholder="e.g. Resurface existing blacktop driveway"><datalist id="ppw">${presets.map(p=>`<option value="${esc(p.d||p.n)}">${esc(p.n)}</option>`).join('')}</datalist></label>
+     ${(T.steps||[]).length?`<fieldset class="pp-steps"><legend>Instructions (ticked items print checked)</legend>${T.steps.map(s=>s.opts?`<div class="pp-step"><b>${esc(s.t)}</b>${s.opts.map(o=>`<label class="chk"><input type="radio" name="s_${esc(s.id)}" value="${esc(o)}" ${ans[s.id]===o?'checked':''}> ${esc(o)}</label>`).join('')}<label class="chk"><input type="radio" name="s_${esc(s.id)}" value="" ${!ans[s.id]||!s.opts.includes(ans[s.id])?'checked':''}> None</label></div>`
+       :`<label class="chk"><input type="checkbox" name="s_${esc(s.id)}" ${ans[s.id]==='Yes'?'checked':''}> ${esc(s.t)}</label>`).join('')}
+       <p><button type="button" class="btn sm" id="ppAll">Tick all</button> <button type="button" class="btn sm" id="ppNone">Untick all</button></p></fieldset>`:''}
+     <label class="f top"><span>Special instructions</span><textarea name="desc" placeholder="Printed under Special Instructions (the job description)">${esc(j.desc||'')}</textarea></label>
+     ${(T.subs||[]).map(s=>`<label class="f"><span>${esc(s.t)}</span><input name="u_${esc(s.id)}" value="${esc((P.sub||{})[s.id]||'')}" ${s.opts?`list="ppo${esc(s.id)}"`:''}>${s.opts?`<datalist id="ppo${esc(s.id)}">${s.opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}</label>`).join('')}
+     <label class="f"><span>Materials and labor ($)</span><input name="ml" inputmode="decimal" value="${esc(P.ml??'')}" placeholder="same as your price"></label>
+     <label class="f"><span>Available discounts</span><input name="disc" value="${esc(P.disc||'')}" placeholder="optional"></label>
+     <label class="f"><span>Your price ($)</span><input name="price" inputmode="decimal" value="${esc(price)}"></label>
+     <label class="f"><span>Proposal date</span><input type="date" name="date" value="${esc(P.date||todayStr())}"></label>
+     <label class="f"><span>Price good if accepted by</span><input type="date" name="acceptBy" value="${esc(P.acceptBy||addDays(todayStr(),30))}"></label>
+     <label class="f"><span>Price good if installed by</span><input type="date" name="installBy" value="${esc(P.installBy||'')}"></label>
+     <label class="f"><span>Seller name</span><input name="seller" value="${esc(P.seller||j.fw||'')}"></label>
+     <div class="pp-sig"><b>Customer signature</b> <span class="small muted">${P.sig?'Signed '+esc(fmtD(P.sigAt)):'Hand the phone to the customer to sign with a finger.'}</span>
+      <canvas id="ppC" width="600" height="160" aria-label="Signature pad"></canvas>
+      <div class="acts"><input name="sigName" placeholder="Customer's printed name" value="${esc(P.sigName||j.contact||j.cname||'')}" style="flex:1"><button type="button" class="btn sm" id="ppClr">Clear signature</button></div></div>
+     <p class="small muted">${(j.items||[]).length?'':'Saving puts the price on the job as an item so it can be invoiced later.'}</p>`;
+    const sel=$('[name=tpl]',body);if(sel)sel.onchange=()=>{read();P.tpl=sel.value;T=propTemplate(j,sel.value);draw();};
+    const all=v=>()=>{$$('.pp-steps input[type=checkbox]',body).forEach(x=>x.checked=v);};const a=$('#ppAll',body);if(a){a.onclick=all(true);$('#ppNone',body).onclick=all(false);}
+    sigPad($('#ppC',body),P.sig,v=>{P.sig=v;P.sigAt=v?nowTS():undefined;});$('#ppClr',body).onclick=()=>{P.sig=undefined;P.sigAt=undefined;read();draw();};
+  };
+  const read=()=>{const f=$('#ppf',m);const g=n=>f.elements[n]?f.elements[n].value:'';
+    P.tpl=T.id;P.work=g('work').trim()||undefined;P.ans={};for(const s of T.steps||[]){if(s.opts){const r=f.querySelector(`[name="s_${CSS.escape(s.id)}"]:checked`);if(r&&r.value)P.ans[s.id]=r.value;}else if(f.elements['s_'+s.id]&&f.elements['s_'+s.id].checked)P.ans[s.id]='Yes';}
+    P.sub={};for(const s of T.subs||[]){const v=g('u_'+s.id).trim();if(v)P.sub[s.id]=v;}j.desc=g('desc').trim()||undefined;
+    P.ml=num(g('ml'))??undefined;P.disc=g('disc').trim()||undefined;P.price=num(g('price'))??undefined;P.date=g('date')||undefined;P.acceptBy=g('acceptBy')||undefined;P.installBy=g('installBy')||undefined;P.seller=g('seller').trim()||undefined;P.sigName=g('sigName').trim()||undefined;};
+  const save=async()=>{read();if(P.price!=null&&!(j.items||[]).length)j.items=[{n:P.work||j.type||'Work',q:1,p:P.price}];
+    for(const k of Object.keys(P))if(P[k]===undefined)delete P[k];await saveRecord('jobs',j,'proposal');toast('Proposal saved');return D.jobs.get(code);};
+  draw();
+  $('#ppf',m).onsubmit=async e=>{e.preventDefault();await save();m.close();};
+  $('#ppPdf',m).onclick=async()=>{const r=await save();m.close();await openPdf(()=>proposalPdf(r));};
+  $('#ppSend',m).onclick=async()=>{const r=await save();m.close();const c=clientOf(r);
+    const sent=await sendDoc({title:'Send proposal',make:()=>proposalPdf(r),email:r.email||c.email,phone:r.mobile||c.mobile,msgKey:'proposalEmail',j:r});
+    if(sent&&r.propSent!=='Yes'){const q=JSON.parse(JSON.stringify(r));q.propSent='Yes';saveRecord('jobs',q).catch(()=>{});}};
+}
+function sigPad(cv,init,onChange){
+  const ctx=cv.getContext('2d');ctx.lineWidth=2.6;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#111';let drawing=false,dirty=false,last=null;
+  if(init){const im=new Image();im.onload=()=>ctx.drawImage(im,0,0,cv.width,cv.height);im.src=init;}
+  const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];};
+  cv.onpointerdown=e=>{drawing=true;last=pt(e);cv.setPointerCapture(e.pointerId);e.preventDefault();};
+  cv.onpointermove=e=>{if(!drawing)return;const p=pt(e);ctx.beginPath();ctx.moveTo(...last);ctx.lineTo(...p);ctx.stroke();last=p;dirty=true;e.preventDefault();};
+  cv.onpointerup=cv.onpointercancel=()=>{if(drawing&&dirty)onChange(cv.toDataURL('image/png'));drawing=false;};
+}
+function proposalSummary(host,code){
+  const j=D.jobs.get(code);const P=j.pp;const ed=Store.canEdit!==false;
+  if(!P){host.innerHTML=`<p class="muted small">No proposal written in this system yet.</p>${ed?'<button class="btn sm pri" id="psNew">Write proposal</button>':''} <button class="btn sm" id="psCard">Job card PDF</button>`;}
+  else{const T=propTemplate(j,P.tpl);const n=Object.keys(P.ans||{}).length;
+    host.innerHTML=`<dl class="kv"><dt>Form</dt><dd>${esc(T.n)}</dd>${P.work?`<dt>Work to be done</dt><dd>${esc(P.work)}</dd>`:''}<dt>Instructions ticked</dt><dd>${n} of ${(T.steps||[]).length}</dd>
+     <dt>Your price</dt><dd>${money(P.price!=null?P.price:jobTotal(j))}</dd>${P.acceptBy?`<dt>Accept by</dt><dd>${esc(fmtD(P.acceptBy))}</dd>`:''}<dt>Signed</dt><dd>${P.sig?esc('Yes, '+fmtD(P.sigAt)+(P.sigName?' by '+P.sigName:'')):'No'}</dd></dl>
+     <div class="acts" style="flex-wrap:wrap">${ed?'<button class="btn sm pri" id="psNew">Edit proposal</button>':''}<button class="btn sm" id="psPdf">Proposal PDF</button><button class="btn sm" id="psSend">Email / share</button><button class="btn sm" id="psCard">Job card PDF</button></div>`;}
+  const on=(id,f)=>{const b=$('#'+id,host);if(b)b.onclick=f;};
+  on('psNew',()=>proposalForm(code));on('psPdf',()=>openPdf(()=>proposalPdf(D.jobs.get(code))));on('psCard',()=>openPdf(()=>jobCardPdf(D.jobs.get(code))));
+  on('psSend',()=>{const j=D.jobs.get(code);const c=clientOf(j);sendDoc({title:'Send proposal',make:()=>proposalPdf(j),email:j.email||c.email,phone:j.mobile||c.mobile,msgKey:'proposalEmail',j});});
+}
+
+/* ---- settings tabs for billing, proposals and messages ---- */
+function billingSettingsBody(tab,C){
+  if(tab==='billing')return `<div class="grid g2"><div class="panel"><h2>Invoices</h2><label class="f top"><span>Default invoice notes</span><textarea id="bInv">${esc(C.company.invoiceNote||'')}</textarea></label>
+     <p class="small muted">Invoices are laid out like the old Standard Invoice: company block, Invoice Submitted To, job code and address, items, totals, amount paid and due, notes, signature, and a payment stub. Invoice numbers are the job number unless changed on the invoice.</p></div>
+    <div class="panel"><h2>Payment types</h2><p class="small muted">One per line. Optional account code after a | (e.g. <code>Check | 11120</code>).</p><textarea id="bPay" style="min-height:220px">${esc((C.payTypes||[]).map(p=>p.n+(p.code?' | '+p.code:'')).join('\n'))}</textarea></div></div>`;
+  if(tab==='proposals'){const list=C.proposals&&C.proposals.length?C.proposals:billingDefaults().proposals;
+    return `<p class="muted">Each form prints as a Proposal/Agreement. Instructions are the checklist the estimator ticks; a line like <code>Machine pave drive ... : 3'' Surface ; 2'' Surface</code> becomes a choice. Extra fields print under Special Instructions.</p>
+    ${list.map((t,i)=>`<div class="panel" style="margin-bottom:14px" data-pi="${i}"><div class="grid g2">
+      <label class="f"><span>Form name</span><input data-pf="n" value="${esc(t.n)}"></label><label class="f"><span>Title (2 lines)</span><input data-pf="title" value="${esc((t.title||[]).join(' / '))}"></label>
+      <label class="f top"><span>Header left (one per line)</span><textarea data-pf="hl">${esc((t.header&&t.header.left||[]).join('\n'))}</textarea></label><label class="f top"><span>Header right (one per line)</span><textarea data-pf="hr">${esc((t.header&&t.header.right||[]).join('\n'))}</textarea></label></div>
+      <label class="f top"><span>Used for job types (one per line)</span><textarea data-pf="types" style="min-height:90px">${esc((t.types||[]).join('\n'))}</textarea></label>
+      <label class="f top"><span>Instructions checklist (one per line)</span><textarea data-pf="steps" style="min-height:220px">${esc((t.steps||[]).map(s=>s.t+(s.opts?' : '+s.opts.join(' ; '):'')).join('\n'))}</textarea></label>
+      <label class="f top"><span>Extra fields (one per line)</span><textarea data-pf="subs">${esc((t.subs||[]).map(s=>s.t).join('\n'))}</textarea></label>
+      <label class="f top"><span>Customer Awareness terms (one per line)</span><textarea data-pf="terms" style="min-height:220px">${esc((t.terms||[]).join('\n'))}</textarea></label>
+      <label class="f"><span>Closing line</span><input data-pf="footer" value="${esc(t.footer||'')}"></label></div>`).join('')}
+    <div class="panel"><h2>Work to be done presets</h2><p class="small muted">One per line: <code>Name | description</code>. Offered when writing a proposal.</p><textarea id="bWp" style="min-height:140px">${esc((C.workPresets||[]).map(p=>p.n+(p.d?' | '+p.d:'')).join('\n'))}</textarea></div>`;}
+  if(tab==='messages'){const M={...billingDefaults().msgs,...(C.msgs||{})};
+    return `<p class="muted">Texts and emails the app prepares. Merge fields in double braces are filled in from the job, e.g. <code>{{Job Code}}</code>. Available: ${MERGE_FIELDS.map(f=>`<code>{{${esc(f)}}}</code>`).join(' ')}</p>
+    ${MSG_KEYS.map(([k,n,kind])=>`<div class="panel" style="margin-bottom:12px" data-mk="${k}"><label class="chk" style="float:right"><input type="checkbox" data-mf="on" ${M[k]&&M[k].on!==false?'checked':''}> In use</label><h3 style="margin:0 0 8px">${esc(n)}</h3>
+      ${kind==='email'?`<label class="f"><span>Subject</span><input data-mf="subject" value="${esc(M[k].subject||'')}"></label>`:''}<textarea data-mf="body" style="min-height:${kind==='email'?150:80}px">${esc(M[k].body||'')}</textarea></div>`).join('')}`;}
+  return '';
+}
+function billingSettingsRead(tab,C,main){
+  if(tab==='billing'){C.company.invoiceNote=$('#bInv',main).value.trim();C.payTypes=$('#bPay',main).value.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(a=>a[0]).map(([n,code])=>({n,code:code||''}));}
+  if(tab==='proposals'){const list=JSON.parse(JSON.stringify(C.proposals&&C.proposals.length?C.proposals:billingDefaults().proposals));
+    $$('[data-pi]',main).forEach(p=>{const t=list[+p.dataset.pi];const v=k=>$(`[data-pf="${k}"]`,p).value;const lines=k=>v(k).split('\n').map(s=>s.trim()).filter(Boolean);
+      const old=new Map((t.steps||[]).map(s=>[s.t,s.id]));const olds=new Map((t.subs||[]).map(s=>[s.t,s.id]));let nid=Date.now()%100000;
+      t.n=v('n').trim()||t.n;t.title=v('title').split('/').map(s=>s.trim());t.header={left:lines('hl'),right:lines('hr')};t.types=lines('types');t.terms=lines('terms');t.footer=v('footer').trim();
+      t.steps=lines('steps').map(l=>{const [a,b]=l.split(/\s:\s(?=[^:]*$)/);const s={t:(b?a:l).trim()};if(b)s.opts=b.split(';').map(x=>x.trim()).filter(Boolean);s.id=old.get(s.t)||String(nid++);return s;});
+      t.subs=lines('subs').map(s=>({t:s,id:olds.get(s)||String(nid++)}));});
+    C.proposals=list;C.workPresets=$('#bWp',main).value.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(a=>a[0]).map(([n,d])=>({n,d:d||''}));}
+  if(tab==='messages'){C.msgs={...(C.msgs||{})};$$('[data-mk]',main).forEach(p=>{const k=p.dataset.mk;const s=$('[data-mf=subject]',p);C.msgs[k]={on:$('[data-mf=on]',p).checked,body:$('[data-mf=body]',p).value,...(s?{subject:s.value}:{})};});}
 }
 
 /* ===== Reports ===== */
@@ -1422,22 +1774,23 @@ function drawMediaPreview(){
 async function saveCfg(c){D.cfg=c;try{await Store.set('config','settings',JSON.parse(JSON.stringify(c)));toast('Settings saved');}catch(e){toast('Only editors can change settings');}rerender();}
 VIEWS.settings={render(main,arg){
   const tab=arg||'company';const C=JSON.parse(JSON.stringify(cfg()));const ro=Store.backend==='supabase'?!Store.isAdmin:!Store.canEdit;
-  const tabs={company:'Company',...(Store.backend==='supabase'?{team:'Team'}:{}),fieldworkers:'Fieldworkers',types:'Job types',statuses:'Statuses',items:'Items',lists:'Lists',data:'Data'};
+  const tabs={company:'Company',...(Store.backend==='supabase'?{team:'Team'}:{}),fieldworkers:'Fieldworkers',types:'Job types',statuses:'Statuses',items:'Items',lists:'Lists',billing:'Invoices & payments',proposals:'Proposals',messages:'Messages',data:'Data'};
   const counts=new Map();for(const j of D.jobs.values())counts.set(j.type,(counts.get(j.type)||0)+1);
   const fwc=new Map();for(const j of D.jobs.values())fwc.set(j.fw,(fwc.get(j.fw)||0)+1);
   let body='';
   if(tab==='company')body=`<div class="panel" style="max-width:720px">
     <label class="f"><span>Company name</span><input id="cn" value="${esc(C.company.name)}"></label><label class="f"><span>Phone</span><input id="cp" value="${esc(C.company.phone)}"></label>
-    <label class="f"><span>Email</span><input id="ce" value="${esc(C.company.email)}"></label><label class="f"><span>Address</span><input id="ca" value="${esc(C.company.address)}"></label>
+    <label class="f"><span>Email</span><input id="ce" value="${esc(C.company.email)}"></label><label class="f"><span>Street address</span><input id="ca" value="${esc(C.company.address)}"></label><label class="f"><span>City, state, ZIP</span><input id="cc" value="${esc(C.company.city||'')}"></label><label class="f"><span>Fax</span><input id="cf" value="${esc(C.company.fax||'')}"></label>
     <label class="f top"><span>Invoice note</span><textarea id="ci">${esc(C.company.invoiceNote)}</textarea></label>
     <label class="f"><span>Default start time</span><input type="time" id="ds" value="${esc(C.defaultStart)}"></label><label class="f"><span>Default finish time</span><input type="time" id="df" value="${esc(C.defaultFinish)}"></label></div>`;
   if(tab==='fieldworkers')body=`<p class="muted">Mobile numbers and emails are used when you send job details to a fieldworker. Renaming someone does not rename their past jobs.</p><div class="tw"><table><thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Active</th><th class="n">Jobs</th></tr></thead><tbody>${C.fieldworkers.map((f,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(f.n)}"></td><td><input data-i="${i}" data-f="mobile" value="${esc(f.mobile)}"></td><td><input data-i="${i}" data-f="email" value="${esc(f.email)}"></td><td><input type="checkbox" data-i="${i}" data-f="active" ${f.active!==false?'checked':''}></td><td class="n">${fwc.get(f.n)||0}</td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add fieldworker</button></p>`;
-  if(tab==='types')body=`<p class="muted">Inactive types stay on old jobs but are hidden when creating new ones.</p><div class="tw"><table><thead><tr><th>Job type</th><th>Active</th><th class="n">Jobs</th></tr></thead><tbody>${C.jobTypes.map((t,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(t.n)}"></td><td><input type="checkbox" data-i="${i}" data-f="active" ${t.active!==false?'checked':''}></td><td class="n">${counts.get(t.n)||0}</td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add job type</button></p>
+  if(tab==='types')body=`<p class="muted">Inactive types stay on old jobs but are hidden when creating new ones.</p><div class="tw"><table><thead><tr><th>Job type</th><th>Colour</th><th>Active</th><th class="n">Jobs</th></tr></thead><tbody>${C.jobTypes.map((t,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(t.n)}"></td><td><input type="color" data-i="${i}" data-f="color" value="${esc(t.color||'#ffffff')}" style="width:48px;padding:2px" aria-label="Colour for ${esc(t.n)}"></td><td><input type="checkbox" data-i="${i}" data-f="active" ${t.active!==false?'checked':''}></td><td class="n">${counts.get(t.n)||0}</td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add job type</button></p>
     <h3 style="margin-top:18px">Job descriptions (one per line)</h3><textarea id="descs" style="min-height:160px">${esc(C.descriptions.join('\n'))}</textarea>`;
   if(tab==='statuses')body=`<p class="muted">Statuses drive the dashboard and the field screen. Finished = fieldworker done; Completed = invoiced.</p><div class="tw"><table><thead><tr><th>Status</th><th>Colour group</th></tr></thead><tbody>${C.statuses.map((s,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(s.n)}" ${DEFAULT_STATUSES.some(d=>d.n===s.n)?'readonly':''}></td><td><select data-i="${i}" data-f="k">${opts([{v:'new',t:'Grey · waiting'},{v:'go',t:'Amber · out in the field'},{v:'fin',t:'Blue · finished'},{v:'done',t:'Green · completed'},{v:'bad',t:'Red · closed'}],s.k)}</select></td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add status</button></p>`;
   if(tab==='items')body=`<p class="muted">Price list used when adding items to a job. Leave the price blank to type it each time.</p><div class="tw"><table><thead><tr><th>Item</th><th class="n">Default price</th></tr></thead><tbody>${C.items.map((t,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(t.n)}"></td><td><input data-i="${i}" data-f="p" inputmode="decimal" value="${esc(t.p??'')}" style="max-width:140px"></td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add item</button></p>`;
   if(tab==='lists')body=`<div class="grid g2">${[['accountTypes','Account types'],['contactMethods','Contact methods'],['customerTypes','Customer types'],['sources','How did they hear about us']].map(([k,t])=>`<label><b>${t}</b> <span class="muted small">(one per line)</span><textarea data-l="${k}" style="min-height:150px">${esc(C[k].join('\n'))}</textarea></label>`).join('')}</div>`;
   if(tab==='team')body='<div id="team"><p class="muted">Loading…</p></div>';
+  if(['billing','proposals','messages'].includes(tab))body=billingSettingsBody(tab,C);
   if(tab==='data'&&Store.backend==='supabase')body=`<div class="panel" style="max-width:760px"><h2>Storage</h2><dl class="kv"><dt>Database</dt><dd>Your own Supabase project (PostgreSQL), locked so only approved staff can read it</dd><dt>Totals</dt><dd>${D.clients.size.toLocaleString()} clients, ${D.jobs.size.toLocaleString()} jobs</dd><dt>Change log</dt><dd>Every save keeps the previous version in the audit table</dd><dt>Last backup</dt><dd>${esc(D.meta.lastBackup?fmtD(D.meta.lastBackup):'Never')}</dd></dl><p><a class="btn" href="#import">Download a backup</a></p></div>`;
   else if(tab==='data'){const lj=D.live.jobs.size,lc=D.live.clients.size;
     body=`<div class="grid g2"><div class="panel"><h2>Storage</h2><dl class="kv"><dt>Connection</dt><dd>${Store.mode==='shared'?'Shared database (everyone with access sees the same data)':'This browser only'}</dd>
@@ -1452,8 +1805,10 @@ VIEWS.settings={render(main,arg){
   if(arr){$$('[data-i]',main).forEach(inp=>inp.oninput=inp.onchange=()=>{const o=arr[+inp.dataset.i];const f=inp.dataset.f;o[f]=inp.type==='checkbox'?inp.checked:f==='p'?num(inp.value):inp.value;});
     const add=$('#add');if(add)add.onclick=()=>{arr.push(tab==='statuses'?{n:'New status',k:'new'}:tab==='items'?{n:'',p:null}:tab==='types'?{n:'',active:true}:{n:'',mobile:'',email:'',active:true});D.cfg=C;route(true);setTimeout(()=>{const l=$$('input[data-f=n]',main).pop();l&&l.focus();},50);};}
   const sv=$('#sv');if(sv)sv.onclick=()=>{
-    if(tab==='company')Object.assign(C.company,{name:$('#cn').value.trim()||'Phillips Paving',phone:$('#cp').value.trim(),email:$('#ce').value.trim(),address:$('#ca').value.trim(),invoiceNote:$('#ci').value.trim()}),C.defaultStart=$('#ds').value||'09:00',C.defaultFinish=$('#df').value||'17:00';
+    if(tab==='company')Object.assign(C.company,{name:$('#cn').value.trim()||'Phillips Paving',phone:$('#cp').value.trim(),email:$('#ce').value.trim(),address:$('#ca').value.trim(),city:$('#cc').value.trim(),fax:$('#cf').value.trim(),invoiceNote:$('#ci').value.trim()}),C.defaultStart=$('#ds').value||'09:00',C.defaultFinish=$('#df').value||'17:00';
     if(tab==='types')C.descriptions=$('#descs').value.split('\n').map(s=>s.trim()).filter(Boolean);
+    billingSettingsRead(tab,C,main);
+    C.jobTypes.forEach(t=>{if(t.color==='#ffffff')delete t.color;});
     if(tab==='lists')$$('[data-l]',main).forEach(t=>C[t.dataset.l]=t.value.split('\n').map(s=>s.trim()).filter(Boolean));
     C.fieldworkers=C.fieldworkers.filter(f=>f.n.trim());C.jobTypes=C.jobTypes.filter(t=>t.n.trim());C.items=C.items.filter(t=>t.n.trim());C.statuses=C.statuses.filter(s=>s.n.trim());
     saveCfg(C);};
