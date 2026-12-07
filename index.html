@@ -357,6 +357,7 @@ async function loadLegacy(){
   }catch(e){console.error(e);toast('Could not load the old-system records ('+(e.message||e)+'). Everything else works; reload to try again.',6000);}
   finally{D.legacy.loading=false;}
 }
+function oldDate(j){return !j.start?'Not recorded':j.yearOnly?j.start.slice(0,4)+' (year only)':fmtD(j.start);}
 function oldPill(r){return r&&r.legacy?' <span class="pill" title="From the old Access system">Old system</span>':'';}
 const rerender=debounce(()=>{rebuild();if(D.applyCfg)D.applyCfg();if(D.ready)route(true);},120);
 
@@ -796,7 +797,7 @@ VIEWS.client={nav:'clients',render(main,arg){
    <h2 style="margin:6px 0 10px">Job history</h2><div id="tbl"></div>`;
   $('#nj').onclick=()=>jobForm(null,{client:c});$('#ed').onclick=()=>clientForm(D.clients.get(arg));
   pagedTable($('#tbl'),{rows:jobs,state:{},onRow:j=>go('job-'+hashCode(j.code)),empty:'No jobs yet.',cols:[
-    {k:'code',t:'Job',v:j=>j.code,n:1},{k:'start',t:'Start',v:j=>j.start?fmtD(j.start):(j.legacy?'Not recorded':''),sv:j=>j.start||''},{k:'type',t:'Job Type',v:j=>j.type||'',h:j=>esc(j.type||'')+oldPill(j)},
+    {k:'code',t:'Job',v:j=>j.code,n:1},{k:'start',t:'Start',v:j=>j.legacy?oldDate(j):fmtD(j.start),sv:j=>j.start||''},{k:'type',t:'Job Type',v:j=>j.type||'',h:j=>esc(j.type||'')+oldPill(j)},
     {k:'fw',t:'Fieldworker',v:j=>j.fw||''},{k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1},
     {k:'notes',t:'Notes',v:j=>[j.si,j.cn,j.legacy?(j.sqft?j.sqft.toLocaleString()+' sq ft; ':'')+(j.dupEra?'not counted in revenue (also in Verizon years)':''):''].filter(Boolean).join(' · ').slice(0,140)}]});
 }};
@@ -817,7 +818,7 @@ VIEWS.jobs={render(main){
   const draw=()=>{const rows=filteredJobs();$('#cnt').textContent=`${rows.length.toLocaleString()} of ${D.jobs.size.toLocaleString()} jobs`;
     pagedTable($('#tbl'),{rows,state:jobsState,onRow:j=>go('job-'+hashCode(j.code)),cols:[
       {k:'code',t:'Job',v:j=>j.code,sv:j=>j.legacy?-1e7+(+j.oldId||0):parseFloat(j.code)||0,n:1},{k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname)}</b><br><span class="muted small">${esc(addr(j))}</span>`},
-      {k:'type',t:'Job Type',v:j=>j.type||''},{k:'start',t:'Start',v:j=>fmtDT(j.start),sv:j=>j.start||''},{k:'fw',t:'Fieldworker',v:j=>j.fw||'Unassigned'},
+      {k:'type',t:'Job Type',v:j=>j.type||''},{k:'start',t:'Start',v:j=>j.legacy?oldDate(j):fmtDT(j.start),sv:j=>j.start||''},{k:'fw',t:'Fieldworker',v:j=>j.fw||'Unassigned'},
       {k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)+(j.inv?' <span class="pill st-done">Invoiced</span>':'')+oldPill(j)},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1}]});};
   const bind=(id,k,ev='onchange')=>{$('#'+id)[ev]=e=>{jobsState[k]=e.target.value;jobsState.page=0;draw();};};
   $('#q').oninput=debounce(e=>{jobsState.q=$('#q').value;jobsState.page=0;draw();},200);
@@ -856,7 +857,7 @@ VIEWS.job={nav:'jobs',render(main,arg){
   <div class="grid g3" style="margin-bottom:16px">
    <div class="panel"><div class="sec">Client &amp; Location</div><dl class="kv">${kv('Client',j.cname)}${kv('Site',j.site)}${kv('Address',addr(j))}${kv('Contact',j.contact)}${kv('Phone',j.phone)}${kv('Mobile',j.mobile)}${kv('Email',j.email)}</dl>
     <p class="small"><a href="${esc(mapUrl(j))}" target="_blank" rel="noopener">Open in Maps</a>${j.phone||j.mobile?` · Call <a href="tel:${esc((j.mobile||j.phone).replace(/[^\d+]/g,''))}">${esc(j.mobile||j.phone)}</a>`:''}</p></div>
-   <div class="panel"><div class="sec">Schedule</div><dl class="kv">${kv('Fieldworker',j.fw||(j.legacy?'':'Unassigned'))}${kv(j.legacy?'Service date':'Start',j.legacy?(j.start?fmtD(j.start):'Not recorded'):fmtDT(j.start))}${j.legacy?'':kv('Finish',fmtDT(j.finish))}${kv('Actual start',fmtDT(j.astart))}${kv('Actual finish',fmtDT(j.afin))}${j.legacy?'':kv('Created',fmtDT(j.created))}${j.followOf?`<dt>Follow-up of</dt><dd><a href="#job-${esc(hashCode(j.followOf))}">Job ${esc(j.followOf)}</a></dd>`:''}</dl></div>
+   <div class="panel"><div class="sec">Schedule</div><dl class="kv">${kv('Fieldworker',j.fw||(j.legacy?'':'Unassigned'))}${kv(j.legacy?'Service date':'Start',j.legacy?oldDate(j):fmtDT(j.start))}${j.legacy?'':kv('Finish',fmtDT(j.finish))}${kv('Actual start',fmtDT(j.astart))}${kv('Actual finish',fmtDT(j.afin))}${j.legacy?'':kv('Created',fmtDT(j.created))}${j.followOf?`<dt>Follow-up of</dt><dd><a href="#job-${esc(hashCode(j.followOf))}">Job ${esc(j.followOf)}</a></dd>`:''}</dl></div>
    <div class="panel"><div class="sec">Job Custom Fields</div><dl class="kv">${kv('OK without call/appt',j.okNoAppt)}${kv('Text or called',j.contacted)}${kv('Not reached / msg left',fmtDT(j.notReached))}${kv('Looked at',j.lookedAt)}${kv('Proposal sent',j.propSent)}${kv('Square footage',j.sqft?j.sqft.toLocaleString()+' sq ft':null)}${kv('Additional details',j.add)}</dl>${[j.okNoAppt,j.contacted,j.notReached,j.lookedAt,j.propSent,j.sqft,j.add].some(Boolean)?'':'<p class="muted small">None recorded. Use Edit Job to fill them in.</p>'}</div></div>
   <div class="grid g2" style="margin-bottom:16px">
    <div class="panel"><div class="sec">Job Details</div><dl class="kv">${kv('Job type',j.type)}${kv('Description',j.desc)}${kv('Special instructions',j.si)}${kv('Notes',j.notes)}</dl>
@@ -1099,14 +1100,15 @@ VIEWS.reports={render(main,arg){
   const tabs={revenue:'Revenue by month',types:'Job types',fieldworkers:'Fieldworkers',followup:'Follow-ups',status:'Status history'};
   let body='',csv=null;
   if(tab==='revenue'){
-    const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=(j.invDate||j.created||'');if(!inY(k))continue;const m=Y==='all'?k.slice(0,4):k.slice(0,7);const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
-    const keys=Y==='all'?[...byM.keys()].sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
-    const lab=k=>Y==='all'?(k||'Date not recorded'):MON[+k.slice(5)-1];const tot=keys.reduce((s,k)=>s+((byM.get(k)||{}).v||0),0);
+    const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=(j.invDate||j.created||'');if(!inY(k))continue;const m=Y==='all'?k.slice(0,4):(j.yearOnly?'nomonth':k.slice(0,7));const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
+    const keys=Y==='all'?[...byM.keys()].sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);
+    const noMonth=Y!=='all'&&byM.get('nomonth');  /* old-system jobs where only the year was typed (Access stored them as Jan 1) */const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
+    const lab=k=>Y==='all'?(k||'Date not recorded'):MON[+k.slice(5)-1];const tot=keys.reduce((s,k)=>s+((byM.get(k)||{}).v||0),0)+(noMonth?noMonth.v:0);
     body=`<div class="panel" style="margin-bottom:16px"><h2>${moneyK(tot)} invoiced ${Y==='all'?'in all years':'in '+Y}</h2><div class="bars">${keys.map(k=>{const r=byM.get(k)||{v:0};return `<div class="b"><em>${r.v?moneyK(r.v):''}</em><i style="height:${(r.v/mx*100).toFixed(1)}%"></i><span>${esc(lab(k))}</span></div>`;}).join('')}</div></div>
-     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr><td>${esc(Y==='all'?(k||'Date not recorded (old system)'):MON[+k.slice(5)-1]+' '+Y)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}</tbody></table></div>`;
+     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr><td>${esc(Y==='all'?(k||'Date not recorded (old system)'):MON[+k.slice(5)-1]+' '+Y)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}${noMonth?`<tr><td>Month not recorded <span class="muted small">(old system: only the year was typed)</span></td><td class="n">${noMonth.n}</td><td class="n">${money(Math.round(noMonth.v))}</td><td class="n">${money(Math.round(noMonth.v/noMonth.n))}</td></tr>`:''}</tbody></table></div>${noMonth?`<p class="muted small" style="margin-top:8px">${moneyK(noMonth.v)} of ${Y} is from old-system jobs with only the year recorded, so it is in the year's total but not in any month's bar.</p>`:''}`;
     if(D.legacy.loaded)body+=`<p class="muted small" style="margin-top:10px">Includes the old Access system (1983–2018). Its entries from 2019 on are the same work as the Verizon jobs, so they are listed on each client but not added here a second time.</p>`;
     else if(D.legacy.loading)body+=`<p class="muted small" style="margin-top:10px">Still loading the old-system history (1983–2018); this report will update by itself.</p>`;
-    csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return [k,r.n,r.v.toFixed(2)];})];
+    csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return [k,r.n,r.v.toFixed(2)];}),...(noMonth?[[Y+' month not recorded',noMonth.n,noMonth.v.toFixed(2)]]:[])];
   }
   if(tab==='types'||tab==='fieldworkers'){
     const g=new Map();for(const j of jobs){if(!inY(j.created||j.start))continue;const k=(tab==='types'?j.type:j.fw)||'(none)';const r=g.get(k)||{n:0,fin:0,done:0,rej:0,inv:0,v:0,lead:[]};r.n++;if(j.status==='Finished')r.fin++;if(j.status==='Completed')r.done++;if(j.status==='Rejected'||j.status==='Cancelled')r.rej++;if(j.inv){r.inv++;r.v+=jobTotal(j);}
@@ -1522,7 +1524,7 @@ function sbInstall(){
     return()=>{};
   };
   S.legacyFile=async()=>{
-    const name='legacy/legacy-v1.json',gz=!!window.DecompressionStream,path=name+(gz?'.gz':''),ck='https://pp-legacy.local/'+path;
+    const name='legacy/legacy-v2.json',gz=!!window.DecompressionStream,path=name+(gz?'.gz':''),ck='https://pp-legacy.local/'+path;
     let blob=null,cache=null;
     try{cache=await caches.open('pp-legacy');const hit=await cache.match(ck);if(hit)blob=await hit.blob();}catch(e){}
     if(!blob){const {data,error}=await C.storage.from('job-files').download(path);if(error)throw error;blob=data;
