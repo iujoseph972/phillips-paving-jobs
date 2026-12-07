@@ -318,13 +318,14 @@ const Store={mode:'loading',db:null,user:null,uid:null,canEdit:false,canWrite:tr
 };
 
 /* ===== data: history files < archive chunks < live records ===== */
-const D={base:{clients:[],jobs:[]},arch:[],live:{clients:new Map(),jobs:new Map()},
+const D={legacy:{loaded:false,clients:[],jobs:[],linked:new Map(),calls:new Map(),cutoff:''},altText:new Map(),base:{clients:[],jobs:[]},arch:[],live:{clients:new Map(),jobs:new Map()},
   clients:new Map(),jobs:new Map(),byClient:new Map(),cfg:null,meta:{},ready:false,maxClient:999,maxJob:0};
 
 function key(kind,r){return String(r.code);}
 function rebuild(){
   for(const kind of ['clients','jobs']){
     const m=new Map();
+    for(const r of D.legacy[kind])m.set(key(kind,r),r);   /* old Access system: lowest layer, any edit made here wins */
     for(const r of D.base[kind])m.set(key(kind,r),r);
     for(const a of D.arch)if(a.kind===kind)for(const r of a.recs||[])m.set(key(kind,r),r);
     for(const [k,r] of D.live[kind])m.set(k,r);
@@ -336,7 +337,24 @@ function rebuild(){
   for(const l of bc.values())l.sort((a,b)=>(b.start||'').localeCompare(a.start||''));
   D.byClient=bc;D.maxJob=mj;
   let mc=999;for(const c of D.clients.values())if(c.code>mc)mc=c.code;D.maxClient=mc;
+  /* extra search text: earlier names / old phone numbers from the old system, on the client or on old cards linked to it */
+  const at=new Map();
+  for(const c of D.clients.values())if(c.alt)at.set(String(c.code),c.alt);
+  for(const [k,l] of D.legacy.linked)at.set(k,[at.get(k)||'',...l.map(o=>[o.name,o.s1,o.phone,o.mobile,o.alt].filter(Boolean).join(' '))].join(' '));
+  D.altText=at;
 }
+/* the old Access system (1983–2024): one private file, loaded after start-up so the app opens just as fast */
+async function loadLegacy(){
+  if(D.legacy.loaded||D.legacy.loading||!Store.legacyFile)return;
+  D.legacy.loading=true;
+  try{
+    const o=await Store.legacyFile();if(!o||!Array.isArray(o.clients))return;
+    D.legacy={loaded:true,clients:o.clients,jobs:o.jobs,linked:new Map(Object.entries(o.linked||{})),calls:new Map(Object.entries(o.calls||{})),cutoff:o.cutoff||'2019-01-01',count:o.clients.length+Object.values(o.linked||{}).reduce((s,l)=>s+l.length,0),jobCount:o.jobs.length};
+    rerender();
+  }catch(e){console.error(e);toast('Could not load the old-system records ('+(e.message||e)+'). Everything else works; reload to try again.',6000);}
+  finally{D.legacy.loading=false;}
+}
+function oldPill(r){return r&&r.legacy?' <span class="pill" title="From the old Access system">Old system</span>':'';}
 const rerender=debounce(()=>{rebuild();if(D.applyCfg)D.applyCfg();if(D.ready)route(true);},120);
 
 async function loadHistory(progress){
@@ -443,11 +461,13 @@ function clientMatches(q,limit=12){
   const qd=q.replace(/\D/g,'');const out=[];
   for(const c of D.clients.values()){
     if(c.test)continue;
-    const hay=`${c.code} ${c.name||''} ${c.s1||''} ${c.city||''} ${c.email||''} ${(c.contacts||[]).map(x=>(x.f||'')+' '+(x.l||'')).join(' ')}`.toLowerCase();
-    const ph=`${c.phone||''}${c.mobile||''}`.replace(/\D/g,'');
+    const alt=D.altText.get(String(c.code))||'';
+    const hay=`${c.code} ${c.name||''} ${c.s1||''} ${c.city||''} ${c.email||''} ${(c.contacts||[]).map(x=>(x.f||'')+' '+(x.l||'')).join(' ')} ${alt}`.toLowerCase();
+    const ph=`${c.phone||''}${c.mobile||''} ${alt}`.replace(/\D/g,'');
     if(hay.includes(q)||(qd.length>=4&&ph.includes(qd))){out.push(c);if(out.length>=limit*4)break;}
   }
-  out.sort((a,b)=>{const an=(a.name||'').toLowerCase().startsWith(q)?0:1,bn=(b.name||'').toLowerCase().startsWith(q)?0:1;return an-bn||(b.code-a.code);});
+  const ck=c=>c.legacy?-1e7+(+c.oldId||0):+c.code||0;
+  out.sort((a,b)=>{const an=(a.name||'').toLowerCase().startsWith(q)?0:1,bn=(b.name||'').toLowerCase().startsWith(q)?0:1;return an-bn||(ck(b)-ck(a));});
   return out.slice(0,limit);
 }
 function typeahead(input,list,{search,label,pick}){
@@ -719,7 +739,7 @@ const clientsState={q:'',sort:'code',dir:-1,page:0,show:'all'};
 VIEWS.clients={render(main){
   main.innerHTML=`<div class="head"><div><h1>Clients</h1><p>${D.clients.size.toLocaleString()} clients</p></div><div class="acts"><button class="btn pri" id="nc">Create a Client</button><button class="btn" id="exp">Export CSV</button></div></div>
    <div class="filters"><input class="search" id="q" placeholder="Search name, address, phone, email or code" value="${esc(clientsState.q)}" style="max-width:420px;flex:2 1 260px">
-   <select id="show">${opts([{v:'all',t:'All clients'},{v:'active',t:'Active only'},{v:'dups',t:'Possible duplicates'},{v:'seal',t:'Have a seal price'},{v:'nojobs',t:'No jobs yet'}],clientsState.show)}</select></div><div id="tbl"></div>`;
+   <select id="show">${opts([{v:'all',t:'All clients'},{v:'active',t:'Active only'},{v:'dups',t:'Possible duplicates'},{v:'seal',t:'Have a seal price'},{v:'nojobs',t:'No jobs yet'},{v:'old',t:'Old system (Access) only'},{v:'new',t:'Without old-system-only clients'}],clientsState.show)}</select></div>${D.legacy.loaded?'':(D.legacy.loading?'<p class="muted small">Loading the old-system clients (2000–2024)…</p>':'')}<div id="tbl"></div>`;
   const draw=()=>{
     const q=clientsState.q.trim().toLowerCase();const qd=q.replace(/\D/g,'');
     let rows=[...D.clients.values()];
@@ -727,9 +747,11 @@ VIEWS.clients={render(main){
     if(clientsState.show==='dups')rows=rows.filter(c=>c.dup);
     if(clientsState.show==='seal')rows=rows.filter(c=>c.seal);
     if(clientsState.show==='nojobs')rows=rows.filter(c=>!D.byClient.has(String(c.code)));
-    if(q)rows=rows.filter(c=>`${c.code} ${c.name||''} ${c.s1||''} ${c.city||''} ${c.email||''}`.toLowerCase().includes(q)||(qd.length>=4&&`${c.phone||''}${c.mobile||''}`.replace(/\D/g,'').includes(qd)));
+    if(clientsState.show==='old')rows=rows.filter(c=>c.legacy);
+    if(clientsState.show==='new')rows=rows.filter(c=>!c.legacy);
+    if(q)rows=rows.filter(c=>{const alt=D.altText.get(String(c.code))||'';return `${c.code} ${c.name||''} ${c.s1||''} ${c.city||''} ${c.email||''} ${alt}`.toLowerCase().includes(q)||(qd.length>=4&&`${c.phone||''}${c.mobile||''} ${alt}`.replace(/\D/g,'').includes(qd));});
     pagedTable($('#tbl'),{rows,state:clientsState,onRow:c=>go('client-'+c.code),cols:[
-      {k:'code',t:'Code',v:c=>c.code,n:1},{k:'name',t:'Client Name',v:c=>c.name||'',h:c=>`<b>${esc(c.name)}</b>${c.inactive?' <span class="pill">Inactive</span>':''}${c.dup?' <span class="pill st-go">Possible duplicate</span>':''}`},
+      {k:'code',t:'Code',v:c=>c.code,sv:c=>c.legacy?-1e7+(+c.oldId||0):+c.code||0,n:1},{k:'name',t:'Client Name',v:c=>c.name||'',h:c=>`<b>${esc(c.name)}</b>${oldPill(c)}${D.legacy.linked.has(String(c.code))?' <span class="pill" title="Has history from the old Access system">+ old history</span>':''}${c.inactive?' <span class="pill">Inactive</span>':''}${c.dup?' <span class="pill st-go">Possible duplicate</span>':''}`},
       {k:'s1',t:'Address',v:c=>addr(c)},{k:'phone',t:'Phone',v:c=>c.phone||c.mobile||'',h:c=>`<span class="nowrap">${esc(c.phone||c.mobile||'')}</span>`},
       {k:'jobs',t:'Jobs',v:c=>(D.byClient.get(String(c.code))||[]).length,n:1},
       {k:'last',t:'Last job',v:c=>{const l=D.byClient.get(String(c.code));return l&&l[0]?fmtD(l[0].start):'';},sv:c=>{const l=D.byClient.get(String(c.code));return l&&l[0]?l[0].start||'':'';}}]});
@@ -748,7 +770,13 @@ VIEWS.client={nav:'clients',render(main,arg){
   const rev=jobs.filter(j=>j.inv).reduce((s,j)=>s+jobTotal(j),0);
   const sites=[...new Map(jobs.filter(j=>addr(j)&&addr(j).toLowerCase()!==addr(c).toLowerCase()).map(j=>[addr(j).toLowerCase(),j])).values()];
   const kv=(k,v)=>v!=null&&v!==''?`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`:'';
-  main.innerHTML=`<div class="head"><div><p class="small"><a href="#clients">Clients</a></p><h1>${esc(c.name)}</h1><p>Client ${esc(c.code)} · ${esc(addr(c))}${c.inactive?' · Inactive':''}</p></div>
+  const olds=[...(c.legacy?[c]:[]),...(D.legacy.linked.get(String(c.code))||[])];
+  const calls=D.legacy.calls.get(String(c.code))||[];
+  const oldCard=o=>`<div style="margin:6px 0 12px"><p style="margin:0"><b>${esc(o.name||'')}</b>${o.company?` · ${esc(o.company)}`:''} <span class="muted small">old client ${esc(o.oldId||'')}${o.legacy==='B'?' (older copy)':''}</span></p>
+     <dl class="kv">${kv('Address',addr(o))}${kv('Phone',o.phone)}${kv('Mobile',o.mobile)}${(o.ph2||[]).map(x=>kv(x.t+' phone',x.p)).join('')}${kv('Email',o.email)}${kv('Referred by',o.ref)}${kv('Entered',o.created?fmtD(o.created):'')}${o.cityRaw?kv('City as typed',o.cityRaw):''}</dl>
+     ${o.notes?`<p class="small" style="white-space:pre-wrap;margin:4px 0">${esc(o.notes)}</p>`:''}
+     ${(o.prev||[]).length?`<p class="small muted" style="margin:6px 0 2px">Earlier records for this ${o.prev.some(p=>!p.same)?'address':'client'}:</p>${o.prev.map(p=>`<p class="small" style="margin:2px 0">${esc([p.name,p.s1,(p.phones||[]).join(', '),p.notes].filter(Boolean).join(' · '))} <span class="muted">(${esc(p.src)})</span></p>`).join('')}`:''}</div>`;
+  main.innerHTML=`<div class="head"><div><p class="small"><a href="#clients">Clients</a></p><h1>${esc(c.name)}${oldPill(c)}</h1><p>Client ${esc(c.code)} · ${esc(addr(c))}${c.inactive?' · Inactive':''}</p></div>
    <div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="ed">Edit Client</button><a class="btn" href="${esc(mapUrl(c))}" target="_blank" rel="noopener">Map</a></div></div>
    ${c.dup&&D.clients.get(String(c.dup))?`<div class="banner warn">This client shares a phone number with <a href="#client-${esc(c.dup)}">${esc(D.clients.get(String(c.dup)).name)} (client ${esc(c.dup)})</a>. They may be the same person.</div>`:''}
    <div class="grid g3" style="margin-bottom:16px">
@@ -759,22 +787,25 @@ VIEWS.client={nav:'clients',render(main,arg){
    <div class="grid g2" style="margin-bottom:16px">
     <div class="panel"><div class="sec">Contacts</div>${(c.contacts||[]).length?(c.contacts||[]).map(x=>`<p style="margin:4px 0"><b>${esc([x.f,x.l].filter(Boolean).join(' ')||'Contact')}</b>${x.main?' <span class="pill">Main</span>':''}<br><span class="small muted">${esc([x.p,x.m,x.e].filter(Boolean).join(' · '))}</span></p>`).join(''):'<p class="muted small">No extra contacts. Add one with Edit Client.</p>'}</div>
     <div class="panel"><div class="sec">Sites</div><p style="margin:4px 0"><b>Main</b><br><span class="small">${esc(addr(c))}</span></p>${sites.map(j=>`<p style="margin:4px 0"><b>${esc(j.site||'Other location')}</b><br><span class="small">${esc(addr(j))}</span></p>`).join('')}</div></div>
+   ${olds.length||calls.length?`<div class="grid g2" style="margin-bottom:16px">
+    <div class="panel"><div class="sec">Old system (Access) record${olds.length>1?'s':''}</div>${olds.length?olds.map(oldCard).join(''):'<p class="muted small">None.</p>'}</div>
+    <div class="panel"><div class="sec">Old system call log (${calls.length.toLocaleString()})</div>${calls.length?`<div class="tw" style="margin-top:6px;max-height:360px;overflow:auto"><table><tbody>${calls.map(k=>`<tr><td class="nowrap">${esc(k[0]?fmtD(k[0]):'No date')}${k[1]?' '+esc(k[1]):''}</td><td>${k[2]==='in'?'In':k[2]==='out'?'Out':''}</td><td>${esc(k[3]||'')}${k[4]?`<br><span class="muted small">${esc(k[4])}</span>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">No calls recorded.</p>'}</div></div>`:''}
    <h2 style="margin:6px 0 10px">Job history</h2><div id="tbl"></div>`;
   $('#nj').onclick=()=>jobForm(null,{client:c});$('#ed').onclick=()=>clientForm(D.clients.get(arg));
   pagedTable($('#tbl'),{rows:jobs,state:{},onRow:j=>go('job-'+hashCode(j.code)),empty:'No jobs yet.',cols:[
-    {k:'code',t:'Job',v:j=>j.code,n:1},{k:'start',t:'Start',v:j=>fmtD(j.start),sv:j=>j.start||''},{k:'type',t:'Job Type',v:j=>j.type||''},
+    {k:'code',t:'Job',v:j=>j.code,n:1},{k:'start',t:'Start',v:j=>j.start?fmtD(j.start):(j.legacy?'Not recorded':''),sv:j=>j.start||''},{k:'type',t:'Job Type',v:j=>j.type||'',h:j=>esc(j.type||'')+oldPill(j)},
     {k:'fw',t:'Fieldworker',v:j=>j.fw||''},{k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1},
-    {k:'notes',t:'Notes',v:j=>[j.si,j.cn].filter(Boolean).join(' · ').slice(0,140)}]});
+    {k:'notes',t:'Notes',v:j=>[j.si,j.cn,j.legacy?(j.sqft?j.sqft.toLocaleString()+' sq ft; ':'')+(j.dupEra?'not counted in revenue (also in Verizon years)':''):''].filter(Boolean).join(' · ').slice(0,140)}]});
 }};
 
 /* ===== Jobs ===== */
 const jobsState={q:'',status:'',type:'',fw:'',from:'',to:'',show:'all',sort:'start',dir:-1,page:0};
 VIEWS.jobs={render(main){
   const C=cfg();
-  const types=[...new Set([...C.jobTypes.map(t=>t.n)])];
+  const types=[...new Set([...C.jobTypes.map(t=>t.n),...(D.legacy.loaded?D.legacy.jobs.map(j=>j.type):[])])];
   main.innerHTML=`<div class="head"><div><h1>Jobs</h1><p id="cnt"></p></div><div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="exp">Export CSV</button></div></div>
   <div class="filters"><input id="q" placeholder="Search client, address, job number, notes" value="${esc(jobsState.q)}" style="flex:2 1 240px;max-width:380px">
-   <select id="show">${opts([{v:'all',t:'All jobs'},{v:'active',t:'Active (not finished)'},{v:'toinv',t:'Finished, not invoiced'},{v:'inv',t:'Invoiced'}],jobsState.show)}</select>
+   <select id="show">${opts([{v:'all',t:'All jobs'},{v:'active',t:'Active (not finished)'},{v:'toinv',t:'Finished, not invoiced'},{v:'inv',t:'Invoiced'},{v:'old',t:'Old system (Access) only'},{v:'new',t:'Without old-system jobs'}],jobsState.show)}</select>
    <select id="status">${opts(C.statuses.map(s=>s.n),jobsState.status,'Any status')}</select>
    <select id="type">${opts(types,jobsState.type,'Any job type')}</select>
    <select id="fw">${opts([{v:'__none',t:'Unassigned'},...cfg().fieldworkers.map(f=>f.n)],jobsState.fw,'Any fieldworker')}</select>
@@ -782,9 +813,9 @@ VIEWS.jobs={render(main){
    <button class="btn sm" id="clr">Clear</button></div><div id="tbl"></div>`;
   const draw=()=>{const rows=filteredJobs();$('#cnt').textContent=`${rows.length.toLocaleString()} of ${D.jobs.size.toLocaleString()} jobs`;
     pagedTable($('#tbl'),{rows,state:jobsState,onRow:j=>go('job-'+hashCode(j.code)),cols:[
-      {k:'code',t:'Job',v:j=>j.code,sv:j=>parseFloat(j.code)||0,n:1},{k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname)}</b><br><span class="muted small">${esc(addr(j))}</span>`},
+      {k:'code',t:'Job',v:j=>j.code,sv:j=>j.legacy?-1e7+(+j.oldId||0):parseFloat(j.code)||0,n:1},{k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname)}</b><br><span class="muted small">${esc(addr(j))}</span>`},
       {k:'type',t:'Job Type',v:j=>j.type||''},{k:'start',t:'Start',v:j=>fmtDT(j.start),sv:j=>j.start||''},{k:'fw',t:'Fieldworker',v:j=>j.fw||'Unassigned'},
-      {k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)+(j.inv?' <span class="pill st-done">Invoiced</span>':'')},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1}]});};
+      {k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)+(j.inv?' <span class="pill st-done">Invoiced</span>':'')+oldPill(j)},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1}]});};
   const bind=(id,k,ev='onchange')=>{$('#'+id)[ev]=e=>{jobsState[k]=e.target.value;jobsState.page=0;draw();};};
   $('#q').oninput=debounce(e=>{jobsState.q=$('#q').value;jobsState.page=0;draw();},200);
   ['show','status','type','fw','from','to'].forEach(k=>bind(k,k));
@@ -798,6 +829,7 @@ function filteredJobs(){
     if(s.show==='active'&&FINAL.has(j.status))return false;
     if(s.show==='toinv'&&!(j.status==='Finished'&&!j.inv))return false;
     if(s.show==='inv'&&!j.inv)return false;
+    if(s.show==='old'&&!j.legacy)return false;if(s.show==='new'&&j.legacy)return false;
     if(s.status&&j.status!==s.status)return false;if(s.type&&j.type!==s.type)return false;
     if(s.fw&&(s.fw==='__none'?j.fw:j.fw!==s.fw))return false;
     const d=(j.start||'').slice(0,10);if(s.from&&d<s.from)return false;if(s.to&&d>s.to)return false;
@@ -814,13 +846,14 @@ VIEWS.job={nav:'jobs',render(main,arg){
   const tot=jobTotal(j),cost=jobCost(j);
   const next=nextActions(j);
   main.innerHTML=`<div class="head"><div><p class="small"><a href="#jobs">Jobs</a>${c?` · <a href="#client-${esc(c.code)}">${esc(c.name)}</a>`:''}</p>
-   <h1>Job ${esc(j.code)} · ${esc(j.type||'')}</h1><p>${pill(j.status)} ${j.inv?'<span class="pill st-done">Invoiced '+esc(fmtD(j.invDate))+'</span>':''} ${j.prio?'<span class="pill st-bad">High priority</span>':''}</p></div>
+   <h1>Job ${esc(j.code)} · ${esc(j.type||'')}</h1><p>${pill(j.status)} ${j.inv?'<span class="pill st-done">Invoiced '+esc(j.invDate?fmtD(j.invDate):'(date not recorded)')+'</span>':''} ${j.prio?'<span class="pill st-bad">High priority</span>':''}${oldPill(j)}</p></div>
    <div class="acts">${next.map((a,i)=>`<button class="btn ${i?'':'pri'}" data-a="${esc(a.k)}">${esc(a.t)}</button>`).join('')}
     <button class="btn" data-a="edit">Edit Job</button><button class="btn" data-a="more">More…</button></div></div>
+  ${j.legacy?`<div class="banner">From the old Access system: ${esc(j.desc||'')}.${j.dupEra?' Old-system entries from 2019 on are the same work as the Verizon jobs, so this one is not added to revenue reports.':''}</div>`:''}
   <div class="grid g3" style="margin-bottom:16px">
    <div class="panel"><div class="sec">Client &amp; Location</div><dl class="kv">${kv('Client',j.cname)}${kv('Site',j.site)}${kv('Address',addr(j))}${kv('Contact',j.contact)}${kv('Phone',j.phone)}${kv('Mobile',j.mobile)}${kv('Email',j.email)}</dl>
     <p class="small"><a href="${esc(mapUrl(j))}" target="_blank" rel="noopener">Open in Maps</a>${j.phone||j.mobile?` · Call <a href="tel:${esc((j.mobile||j.phone).replace(/[^\d+]/g,''))}">${esc(j.mobile||j.phone)}</a>`:''}</p></div>
-   <div class="panel"><div class="sec">Schedule</div><dl class="kv">${kv('Fieldworker',j.fw||'Unassigned')}${kv('Start',fmtDT(j.start))}${kv('Finish',fmtDT(j.finish))}${kv('Actual start',fmtDT(j.astart))}${kv('Actual finish',fmtDT(j.afin))}${kv('Created',fmtDT(j.created))}${j.followOf?`<dt>Follow-up of</dt><dd><a href="#job-${esc(hashCode(j.followOf))}">Job ${esc(j.followOf)}</a></dd>`:''}</dl></div>
+   <div class="panel"><div class="sec">Schedule</div><dl class="kv">${kv('Fieldworker',j.fw||(j.legacy?'':'Unassigned'))}${kv(j.legacy?'Service date':'Start',j.legacy?(j.start?fmtD(j.start):'Not recorded'):fmtDT(j.start))}${j.legacy?'':kv('Finish',fmtDT(j.finish))}${kv('Actual start',fmtDT(j.astart))}${kv('Actual finish',fmtDT(j.afin))}${j.legacy?'':kv('Created',fmtDT(j.created))}${j.followOf?`<dt>Follow-up of</dt><dd><a href="#job-${esc(hashCode(j.followOf))}">Job ${esc(j.followOf)}</a></dd>`:''}</dl></div>
    <div class="panel"><div class="sec">Job Custom Fields</div><dl class="kv">${kv('OK without call/appt',j.okNoAppt)}${kv('Text or called',j.contacted)}${kv('Not reached / msg left',fmtDT(j.notReached))}${kv('Looked at',j.lookedAt)}${kv('Proposal sent',j.propSent)}${kv('Square footage',j.sqft?j.sqft.toLocaleString()+' sq ft':null)}${kv('Additional details',j.add)}</dl>${[j.okNoAppt,j.contacted,j.notReached,j.lookedAt,j.propSent,j.sqft,j.add].some(Boolean)?'':'<p class="muted small">None recorded. Use Edit Job to fill them in.</p>'}</div></div>
   <div class="grid g2" style="margin-bottom:16px">
    <div class="panel"><div class="sec">Job Details</div><dl class="kv">${kv('Job type',j.type)}${kv('Description',j.desc)}${kv('Special instructions',j.si)}${kv('Notes',j.notes)}</dl>
@@ -1065,9 +1098,11 @@ VIEWS.reports={render(main,arg){
   if(tab==='revenue'){
     const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=(j.invDate||j.created||'');if(!inY(k))continue;const m=Y==='all'?k.slice(0,4):k.slice(0,7);const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
     const keys=Y==='all'?[...byM.keys()].sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
-    const lab=k=>Y==='all'?k:MON[+k.slice(5)-1];const tot=keys.reduce((s,k)=>s+((byM.get(k)||{}).v||0),0);
+    const lab=k=>Y==='all'?(k||'Date not recorded'):MON[+k.slice(5)-1];const tot=keys.reduce((s,k)=>s+((byM.get(k)||{}).v||0),0);
     body=`<div class="panel" style="margin-bottom:16px"><h2>${moneyK(tot)} invoiced ${Y==='all'?'in all years':'in '+Y}</h2><div class="bars">${keys.map(k=>{const r=byM.get(k)||{v:0};return `<div class="b"><em>${r.v?moneyK(r.v):''}</em><i style="height:${(r.v/mx*100).toFixed(1)}%"></i><span>${esc(lab(k))}</span></div>`;}).join('')}</div></div>
-     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr><td>${esc(Y==='all'?k:MON[+k.slice(5)-1]+' '+Y)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}</tbody></table></div>`;
+     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr><td>${esc(Y==='all'?(k||'Date not recorded (old system)'):MON[+k.slice(5)-1]+' '+Y)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}</tbody></table></div>`;
+    if(D.legacy.loaded)body+=`<p class="muted small" style="margin-top:10px">Includes the old Access system (1983–2018). Its entries from 2019 on are the same work as the Verizon jobs, so they are listed on each client but not added here a second time.</p>`;
+    else if(D.legacy.loading)body+=`<p class="muted small" style="margin-top:10px">Still loading the old-system history (1983–2018); this report will update by itself.</p>`;
     csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return [k,r.n,r.v.toFixed(2)];})];
   }
   if(tab==='types'||tab==='fieldworkers'){
@@ -1110,7 +1145,9 @@ function exportJobsCSV(rows){rows=rows||[...D.jobs.values()];saveFile(`Jobs ${to
 async function fullBackup(){
   toast('Preparing backup…');
   let files=[];try{files=await Store.list('files');}catch(e){}
-  const data={app:'phillips-paving-jobs',version:1,exportedAt:nowTS(),settings:cfg(),clients:[...D.clients.values()],jobs:[...D.jobs.values()],files};
+  /* old Access records live in their own file; only ones changed here are part of the backup */
+  const keep=(kind,r)=>!r.legacy||D.live[kind].has(String(r.code));
+  const data={app:'phillips-paving-jobs',version:1,exportedAt:nowTS(),settings:cfg(),clients:[...D.clients.values()].filter(r=>keep('clients',r)),jobs:[...D.jobs.values()].filter(r=>keep('jobs',r)),files};
   const ok=await saveFile(`Phillips Paving backup ${todayStr()}.json`,new Blob([JSON.stringify(data)],{type:'application/json'}));
   if(ok){D.meta.lastBackup=todayStr();try{await Store.set('config','meta',{...D.meta});}catch(e){}}
 }
@@ -1457,7 +1494,7 @@ async function authGateInner(){
     return;
   }
 }
-async function sbSignOut(){try{await SB.client.auth.signOut();}catch(e){}try{localStorage.removeItem('pp-fw');}catch(e){}location.hash='';location.reload();}
+async function sbSignOut(){try{await caches.delete('pp-legacy');}catch(e){}try{await SB.client.auth.signOut();}catch(e){}try{localStorage.removeItem('pp-fw');}catch(e){}location.hash='';location.reload();}
 
 function sbInstall(){
   const S=Store,C=SB.client,uidv=SB.session.user.id,role=SB.profile.role;
@@ -1479,6 +1516,15 @@ function sbInstall(){
         if(data.length<1000)break;from+=1000;}
       loaded=true;fn([...map.entries()].map(([id,d])=>({id,data:()=>d})));})();
     return()=>{};
+  };
+  S.legacyFile=async()=>{
+    const name='legacy/legacy-v1.json',gz=!!window.DecompressionStream,path=name+(gz?'.gz':''),ck='https://pp-legacy.local/'+path;
+    let blob=null,cache=null;
+    try{cache=await caches.open('pp-legacy');const hit=await cache.match(ck);if(hit)blob=await hit.blob();}catch(e){}
+    if(!blob){const {data,error}=await C.storage.from('job-files').download(path);if(error)throw error;blob=data;
+      try{if(cache)await cache.put(ck,new Response(blob));}catch(e){}}
+    const txt=gz?await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text():await blob.text();
+    return JSON.parse(txt);
   };
   S.set=async(col,id,data)=>{const {error}=await C.from(SBT[col].t).upsert(row(col,id,data));if(error)fail(error);};
   S.get=async(col,id)=>{const T=SBT[col];const {data,error}=await C.from(T.t).select('data').eq(T.k,String(id)).maybeSingle();if(error)fail(error);return data?data.data:null;};
@@ -1522,6 +1568,7 @@ async function teamPanel(host){
 }
 
 /* ===== start-up ===== */
+window.PP={D,Store,clientMatches,route,get repState(){return repState;}};  /* handle for tests and troubleshooting in the browser console */
 (async function start(){
   const status=t=>{const s=$('#lstat');if(s)s.textContent=t;};
   const standalone=sbOn();
@@ -1548,6 +1595,7 @@ async function teamPanel(host){
     const fwSaved=(()=>{try{return localStorage.getItem('pp-fw');}catch(e){return null;}})();
     if(!location.hash&&fwSaved&&(innerWidth<700||Store.role==='field'))location.hash='field';
     route(false);
+    setTimeout(()=>loadLegacy(),400);
     if(!standalone)setTimeout(()=>compact(false).catch(()=>{}),8000);}
   const check=()=>{if(histDone&&Object.values(firsts).every(Boolean))finish();};
   Store.watch('config',docs=>{for(const d of docs){if(d.id==='settings')D.savedCfg=d.data();if(d.id==='meta')D.meta={...d.data()};}D.applyCfg();firsts.config=true;check();if(D.ready)rerender();});
