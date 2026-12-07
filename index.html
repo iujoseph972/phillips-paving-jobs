@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phillips Paving Jobs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working office tool for a family paving business: plain, quick, legible on a phone in a truck.
+   IDEA: a dispatcher's job board - job tickets with status pills, a week board like a whiteboard by crew.
+   PICTURE: the working screens themselves (dashboard charts, job board, schedule grid).
+   COLOUR and TYPE: graphite asphalt bar, white work surface, parking-lot striping blue as the one accent; Barlow (highway-sign lettering).
+   LAYOUT: top navigation, page title with primary actions on the right, content in panels; stacks to one column under 700px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f3,#121517);--panel:light-dark(#ffffff,#1b1f22);--panel2:light-dark(#f0f2f0,#23282c);
+--ink:light-dark(#1a1e21,#e8ebed);--muted:light-dark(#5b646b,#9aa4ab);--line:light-dark(#dcdfdc,#30373c);
+--bar:#24292d;--barInk:#eef1f2;--accent:light-dark(#1c5fd1,#6a9ff2);--accentInk:#fff;--accentSoft:light-dark(#e6efff,#1d2c45);
+--good:light-dark(#1f7a45,#5cc48a);--warn:light-dark(#a86600,#f0b552);--bad:light-dark(#b3261e,#f08079);--focus:light-dark(#1c5fd1,#8db6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed","Barlow",system-ui,sans-serif;line-height:1.1;margin:0;font-weight:600}
+h1{font-size:clamp(26px,3.4vw,34px)}h2{font-size:21px}h3{font-size:17px}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top bar */
+.topbar{background:var(--bar);color:var(--barInk);position:sticky;top:0;z-index:20}
+.topin{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;max-width:1400px;margin:0 auto;padding:8px max(2vw,12px)}
+.brand{display:flex;align-items:center;gap:10px;font:700 20px/1 "Barlow Semi Condensed",sans-serif;color:#fff;text-decoration:none;white-space:nowrap}
+.brand svg{flex:none}
+.brand small{display:block;font:500 11.5px/1.2 "Barlow",sans-serif;color:#b8c1c7;letter-spacing:.02em}
+.nav{display:flex;gap:2px;flex-wrap:wrap;flex:1}
+.nav a{color:#d5dbdf;text-decoration:none;padding:9px 12px;border-radius:6px;font-weight:500;white-space:nowrap}
+.nav a:hover{background:#343b40;color:#fff}
+.nav a.on{background:#3a4247;color:#fff;box-shadow:inset 0 -3px 0 #6a9ff2}
+.who{display:flex;align-items:center;gap:8px;font-size:14px;color:#c9d0d4}
+.who img{width:28px;height:28px;border-radius:50%}
+.conn{font-size:12.5px;padding:3px 8px;border-radius:99px;background:#3a4247;white-space:nowrap}
+.conn.ok{background:#1f4d33;color:#c6f1d6}.conn.local{background:#5a3d10;color:#ffe2b0}
+
+main{max-width:1400px;margin:0 auto;padding:22px max(2vw,12px) 80px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.head p{margin:4px 0 0;color:var(--muted)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.bad{color:var(--bad)}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input,select,textarea{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:16px}
+textarea{min-height:80px;resize:vertical}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;accent-color:var(--accent)}
+label.f{display:grid;grid-template-columns:minmax(120px,38%) minmax(0,1fr);align-items:center;gap:10px;margin:8px 0}
+label.f>span{color:var(--muted);font-size:15px;text-align:right}
+label.f.top{align-items:start}label.f.top>span{padding-top:9px}
+.req::after{content:" *";color:var(--bad)}
+.chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:40px}
+.search{max-width:420px}
+
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.panel>h2,.panel>h3{margin-bottom:10px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.g2,.g3{grid-template-columns:minmax(0,1fr)}label.f{grid-template-columns:minmax(0,1fr);gap:2px}label.f>span{text-align:left}}
+.kpi{display:flex;flex-direction:column;gap:2px}
+.kpi b{font:700 clamp(24px,3vw,32px)/1.1 "Barlow Semi Condensed",sans-serif}
+.kpi span{color:var(--muted);font-size:14px}
+.sec{background:var(--panel2);margin:-16px -18px 12px;padding:9px 18px;border-radius:10px 10px 0 0;border-bottom:1px solid var(--line);font-weight:600}
+dl.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0}
+dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.muted{color:var(--muted)}.small{font-size:14px}.nowrap{white-space:nowrap}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--panel2);font-weight:600;font-size:14px;white-space:nowrap;position:sticky;top:0}
+th.s{cursor:pointer}th.s:hover{color:var(--accent)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--accentSoft)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pager{display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:10px 0;flex-wrap:wrap}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.filters>*{width:auto;flex:1 1 160px;max-width:260px}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted);white-space:normal}.stack td:empty{display:none}.stack td.n{text-align:start}}
+
+/* status pills */
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid transparent;background:var(--panel2)}
+.st-done{background:light-dark(#e3f3ea,#183626);color:var(--good)}
+.st-fin{background:light-dark(#e8f0fb,#1b2b42);color:var(--accent)}
+.st-go{background:light-dark(#fff1d9,#3b2a10);color:var(--warn)}
+.st-new{background:light-dark(#eceff1,#2a3136);color:var(--ink)}
+.st-bad{background:light-dark(#fbe6e4,#3d1d1b);color:var(--bad)}
+
+/* charts */
+.bars{display:flex;align-items:flex-end;gap:4px;height:200px;padding-top:18px}
+.bars .b{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;font-size:12px}
+.bars .b i{display:block;width:100%;max-width:38px;background:var(--accent);border-radius:3px 3px 0 0;min-height:1px}
+.bars .b span{color:var(--muted);white-space:nowrap}
+.bars .b em{font-style:normal;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.hb{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr) 3em;gap:8px 10px;align-items:center}
+.hb i{display:block;height:16px;background:var(--accent);border-radius:3px}
+.hb b{text-align:right;font-variant-numeric:tabular-nums}
+
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(10,14,16,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto}
+.modal{background:var(--panel);border-radius:12px;width:min(920px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal.sm{width:min(520px,100%)}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.mb{padding:14px 20px}
+.mb fieldset{border:1px solid var(--line);border-radius:10px;padding:0 16px 10px;margin:0 0 14px}
+.mb legend{font-weight:600;padding:0 6px;font-family:"Barlow Semi Condensed",sans-serif;font-size:18px}
+.mf{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--panel);border-radius:0 0 12px 12px}
+.x{background:none;border:0;font-size:28px;line-height:1;cursor:pointer;color:var(--muted);width:44px;height:44px}
+.ta{position:relative}
+.tal{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:300px;overflow-y:auto}
+.tal button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.tal button:hover,.tal button.hi{background:var(--accentSoft)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--bar);color:#fff;padding:11px 18px;border-radius:8px;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw}
+.banner{padding:11px 16px;border-radius:9px;margin-bottom:16px;border:1px solid var(--line);background:var(--panel2)}
+.banner.warn{background:light-dark(#fff6e5,#33270f);border-color:light-dark(#f0d29a,#6b5120)}
+
+/* scheduler */
+.sch{display:grid;grid-template-columns:150px repeat(7,minmax(130px,1fr));min-width:1060px}
+.sch>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;min-height:90px}
+.sch .h{background:var(--panel2);font-weight:600;min-height:0;position:sticky;top:0}
+.sch .h.today{color:var(--accent)}
+.sch .w{font-weight:600;background:var(--panel2)}
+.sch .c.over{background:var(--accentSoft)}
+.chip{display:block;width:100%;text-align:left;font-size:13px;line-height:1.3;padding:5px 7px;margin-bottom:5px;border-radius:6px;border:1px solid var(--line);background:var(--panel);cursor:grab;border-left:4px solid var(--muted)}
+.chip b{display:block;font-weight:600}
+.chip.st-done{border-left-color:var(--good)}.chip.st-fin{border-left-color:var(--accent)}.chip.st-go{border-left-color:var(--warn)}.chip.st-bad{border-left-color:var(--bad)}
+
+/* field view */
+.fcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.fcard h3{font-size:19px}
+.fcard .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12.5px;text-align:center;margin-left:4px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs a{display:block;width:96px;height:96px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--panel2);text-decoration:none;font-size:12px;color:var(--ink)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs span{display:flex;height:100%;align-items:center;justify-content:center;padding:6px;text-align:center;overflow-wrap:anywhere}
+.prog{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;background:var(--panel)}
+.drop.over{border-color:var(--accent);background:var(--accentSoft)}
+.loading{display:grid;place-items:center;min-height:60vh;text-align:center}
+.spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.items input{min-height:36px;padding:5px 8px}
+.chip{color:var(--ink)}
+#toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:92vw}
+#toasts .toast{position:static;transform:none}
+@media(max-width:700px){
+ .topin{gap:4px 10px;padding:6px 10px}
+ .nav{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -4px}
+ .nav::-webkit-scrollbar{display:none}
+ .nav a{padding:8px 10px;flex:none}
+ .who{margin-left:auto}.who #me span{display:none}
+ .brand small{display:none}
+ main{padding-top:16px}
+ .mb,.mh,.mf{padding-left:14px;padding-right:14px}
+ .mb fieldset{padding:0 10px 8px}
+ .scrim{padding:0}.modal{border-radius:0;min-height:100%}
+}
+@media(max-width:600px){.bars em{display:none}.bars{gap:2px}}
+body.locked .nav,body.locked #conn{visibility:hidden}
+
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topin">
+ <a class="brand" href="#dashboard" aria-label="Phillips Paving Jobs, dashboard">
+  <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="7" fill="#3a4247"/><path d="M11 30 15.5 4h3L23 30z" fill="#15191c"/><path d="M16.6 7h.8l.2 4h-1.2zm-.4 7h1.6l.3 5h-2.2zm-.5 8h2.6l.4 6h-3.4z" fill="#f5f6f2"/><path d="M4 30h26" stroke="#6a9ff2" stroke-width="2"/></svg>
+  <span>Phillips Paving<small>Jobs &amp; dispatch</small></span></a>
+ <nav class="nav" aria-label="Main">
+  <a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#reports" data-v="reports">Reports</a><a href="#clients" data-v="clients">Clients</a><a href="#jobs" data-v="jobs">Jobs</a>
+  <a href="#scheduler" data-v="scheduler">Scheduler</a><a href="#field" data-v="field">Field</a><a href="#import" data-v="import">Import</a><a href="#settings" data-v="settings">Settings</a></nav>
+ <div class="who"><span class="conn" id="conn">Connecting…</span><span id="me"></span></div>
+</div></header>
+<main><div class="loading"><div><div class="spin"></div><p id="lstat">Starting…</p></div></div></main>
+<script src="config.js"></script>
+<script>
+{
+/* ===== core: utilities, storage, data layers, router ===== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function nowTS(){const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;}
+function todayStr(){return nowTS().slice(0,10);}
+function dstr(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
+function pdate(s){if(!s)return null;const [y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d);}
+function addDays(s,n){const d=pdate(s);d.setDate(d.getDate()+n);return dstr(d);}
+function fmtD(ts){if(!ts)return '';const [y,m,d]=ts.slice(0,10).split('-');return `${MON[+m-1]} ${+d}, ${y}`;}
+function fmtT(ts){if(!ts||ts.length<16)return '';let h=+ts.slice(11,13);const mi=ts.slice(14,16);const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${mi} ${ap}`;}
+function fmtDT(ts){return ts?`${fmtD(ts)} ${fmtT(ts)}`.trim():'';}
+function money(n){return (n<0?'-':'')+'$'+Math.abs(n||0).toLocaleString('en-US',{minimumFractionDigits:Math.abs(n)%1?2:0,maximumFractionDigits:2});}
+function moneyK(n){return n>=1e6?'$'+(n/1e6).toFixed(2)+'M':n>=1e4?'$'+Math.round(n/1e3)+'K':money(Math.round(n));}
+function num(v){const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)?n:null;}
+function phoneFmt(v){const d=String(v||'').replace(/\D/g,'');const t=d.length===11&&d[0]==='1'?d.slice(1):d;return t.length===10?`${t.slice(0,3)}-${t.slice(3,6)}-${t.slice(6)}`:String(v||'').trim();}
+function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};}
+function addr(r){return [r.s1,r.s2,[r.city,r.state].filter(Boolean).join(', '),r.zip].filter(Boolean).join(', ');}
+function mapUrl(r){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr(r));}
+function jobTotal(j){return (j.items||[]).reduce((s,i)=>s+(+i.p||0)*(i.q==null?1:+i.q),0);}
+function jobCost(j){return (j.items||[]).reduce((s,i)=>s+(+i.c||0)*(i.q==null?1:+i.q),0);}
+function hashCode(code){return String(code).replace(/\./g,'_');}
+function unhash(h){return h.replace(/_/g,'.');}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+
+function toast(msg,ms=3200){let h=document.getElementById('toasts');if(!h){h=document.createElement('div');h.id='toasts';h.setAttribute('role','status');document.body.append(h);}const t=document.createElement('div');t.className='toast';t.textContent=msg;h.append(t);while(h.children.length>3)h.firstChild.remove();setTimeout(()=>t.remove(),ms);}
+
+/* CSV */
+function parseCSV(text){
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}
+    else f+=c;}
+  if(f!==''||row.length){row.push(f);rows.push(row);}
+  return rows.filter(r=>r.some(x=>x!==''));
+}
+function toCSV(rows){return rows.map(r=>r.map(v=>{const s=String(v??'');return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\r\n');}
+
+/* downloads: platform capability, or a plain link when testing outside claude.ai */
+async function saveFile(filename,data){
+  const dl=await capUse('downloads');
+  if(dl){try{await dl.save({filename,data});return true;}catch(e){if(e&&e.code==='declined')return false;toast('Download failed: '+(e&&e.message||e.code||e));return false;}}
+  try{const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.append(a);a.click();a.remove();return true;}catch(e){toast('Downloads are not available here');return false;}
+}
+
+/* capabilities with a time limit */
+const capCache={};
+function capUse(name){
+  if(!(window.claude&&window.claude.use))return Promise.resolve(null);
+  if(!capCache[name])capCache[name]=Promise.race([window.claude.use(name).catch(()=>null),sleep(12000).then(()=>null)]);
+  return capCache[name];
+}
+
+/* ===== modal, confirm ===== */
+let modalStack=[];
+function openModal(html,{size='',onClose}={}){
+  const s=document.createElement('div');s.className='scrim';
+  s.innerHTML=`<div class="modal ${size}" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.append(s);document.body.style.overflow='hidden';
+  const close=()=>{s.remove();modalStack=modalStack.filter(m=>m!==s);if(!modalStack.length)document.body.style.overflow='';onClose&&onClose();};
+  s.close=close;modalStack.push(s);
+  s.addEventListener('click',e=>{if(e.target.closest('[data-close]'))close();});
+  setTimeout(()=>{const f=s.querySelector('[autofocus],input,select,textarea');f&&f.focus();},30);
+  return s;
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalStack.length)modalStack[modalStack.length-1].close();});
+function confirmBox(title,msg,okLabel='OK',danger=false){
+  return new Promise(res=>{const m=openModal(`<div class="mh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="mb"><p>${esc(msg)}</p></div><div class="mf"><span></span><div class="acts"><button class="btn" data-close>Cancel</button><button class="btn ${danger?'bad':'pri'}" id="cbok">${esc(okLabel)}</button></div></div>`,{size:'sm',onClose:()=>res(false)});
+    $('#cbok',m).onclick=()=>{res(true);m.close();};});
+}
+
+/* ===== storage: shared db, or this-device fallback ===== */
+const Store={mode:'loading',db:null,user:null,uid:null,canEdit:false,canWrite:true,assets:null,
+  async init(){
+    const db=await capUse('db');
+    if(db){this.db=db;this.mode='shared';}
+    else{this.mode='local';}
+    this.user=await capUse('user');
+    if(this.user){try{this.uid=await this.user.id();this.canEdit=!!(await this.user.canEdit());const w=await this.user.can('data.write');this.canWrite=w!==false;this.me=await this.user.me();}catch(e){}}
+    else{this.canEdit=true;}
+    this.assets=await capUse('assets');
+  },
+  /* local fallback (one browser only) */
+  lsGet(){try{return JSON.parse(localStorage.getItem('pp-store')||'{}');}catch(e){return {};}},
+  lsPut(o){try{localStorage.setItem('pp-store',JSON.stringify(o));}catch(e){toast('This browser could not save the change');}},
+  listeners:{},
+  emitLocal(col){const o=this.lsGet();const docs=Object.entries(o[col]||{}).map(([id,d])=>({id,data:()=>d}));(this.listeners[col]||[]).forEach(f=>f(docs));},
+  watch(col,fn){
+    if(this.mode==='shared'){
+      return this.db.collection(col).onSnapshot(s=>fn(s.docs.filter(d=>d.exists),s),e=>{console.warn(col,e);if(e.code!=='unavailable')toast('Lost connection to shared data ('+col+'). Reload to reconnect.');});
+    }
+    (this.listeners[col]=this.listeners[col]||[]).push(fn);setTimeout(()=>this.emitLocal(col),0);return()=>{};
+  },
+  async set(col,id,data){
+    if(this.mode==='shared'){
+      try{await this.db.collection(col).doc(String(id)).set(data);}
+      catch(e){if(e.code==='unavailable'){await sleep(400+Math.random()*600);await this.db.collection(col).doc(String(id)).set(data);}else throw e;}
+      return;}
+    const o=this.lsGet();(o[col]=o[col]||{})[id]=data;this.lsPut(o);this.emitLocal(col);
+  },
+  async get(col,id){
+    if(this.mode==='shared'){const s=await this.db.collection(col).doc(String(id)).get();return s.exists?s.data():null;}
+    const o=this.lsGet();return (o[col]||{})[id]||null;
+  },
+  async del(col,id){
+    if(this.mode==='shared'){await this.db.collection(col).doc(String(id)).delete();return;}
+    const o=this.lsGet();if(o[col])delete o[col][id];this.lsPut(o);this.emitLocal(col);
+  },
+  async list(col){
+    if(this.mode==='shared'){const s=await this.db.collection(col).get();return s.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()}));}
+    const o=this.lsGet();return Object.entries(o[col]||{}).map(([id,d])=>({id,...d}));
+  }
+};
+
+/* ===== data: history files < archive chunks < live records ===== */
+const D={base:{clients:[],jobs:[]},arch:[],live:{clients:new Map(),jobs:new Map()},
+  clients:new Map(),jobs:new Map(),byClient:new Map(),cfg:null,meta:{},ready:false,maxClient:999,maxJob:0};
+
+function key(kind,r){return String(r.code);}
+function rebuild(){
+  for(const kind of ['clients','jobs']){
+    const m=new Map();
+    for(const r of D.base[kind])m.set(key(kind,r),r);
+    for(const a of D.arch)if(a.kind===kind)for(const r of a.recs||[])m.set(key(kind,r),r);
+    for(const [k,r] of D.live[kind])m.set(k,r);
+    for(const [k,r] of m)if(r.deleted)m.delete(k);
+    D[kind]=m;
+  }
+  const bc=new Map();let mj=0;
+  for(const j of D.jobs.values()){const k=String(j.client);if(!bc.has(k))bc.set(k,[]);bc.get(k).push(j);const n=parseInt(j.code,10);if(n>mj)mj=n;}
+  for(const l of bc.values())l.sort((a,b)=>(b.start||'').localeCompare(a.start||''));
+  D.byClient=bc;D.maxJob=mj;
+  let mc=999;for(const c of D.clients.values())if(c.code>mc)mc=c.code;D.maxClient=mc;
+}
+const rerender=debounce(()=>{rebuild();if(D.applyCfg)D.applyCfg();if(D.ready)route(true);},120);
+
+async function loadHistory(progress){
+  const files=['clients','jobs'];
+  for(const f of files){
+    try{
+      const res=await fetch(`data/${f}.json`);
+      if(!res.ok)throw new Error(res.status);
+      const reader=res.body.getReader();const chunks=[];let got=0;
+      for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;progress(f,got);}
+      const text=new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+      D.base[f]=JSON.parse(text);
+    }catch(e){console.warn('history',f,e);D.base[f]=[];}
+  }
+}
+
+/* settings (config/settings), with defaults drawn from the history */
+const DEFAULT_STATUSES=[
+  {n:'Not Dispatched',k:'new'},{n:'Assigned',k:'new'},{n:'Dispatched',k:'go'},{n:'Accepted',k:'go'},
+  {n:'Work In Progress',k:'go'},{n:'Finished',k:'fin'},{n:'Completed',k:'done'},{n:'Rejected',k:'bad'},{n:'Cancelled',k:'bad'},
+  {n:'Ready for Scheduling',k:'new'},{n:'Waiting for Response',k:'new'},{n:'SPRING QUOTE',k:'new'},{n:'ERROR',k:'bad'}];
+const FINAL=new Set(['Finished','Completed','Rejected','Cancelled','ERROR']);
+function defaultCfg(){
+  const types=new Map(),fws=new Map(),items=new Map();
+  for(const j of (D.base.jobs.length?D.base.jobs:D.jobs.values())){if(j.type)types.set(j.type,(types.get(j.type)||0)+1);if(j.fw)fws.set(j.fw,(fws.get(j.fw)||0)+1);for(const i of j.items||[]){const n=(i.n||'').toUpperCase();if(n)items.set(n,(items.get(n)||0)+1);}}
+  return {
+    company:{name:'Phillips Paving',phone:'',email:'',address:'Indianapolis, Indiana',invoiceNote:'Payment due upon receipt. Thank you for your business!'},
+    statuses:DEFAULT_STATUSES,
+    jobTypes:[...types.entries()].sort((a,b)=>b[1]-a[1]).map(([n])=>({n,active:true})),
+    fieldworkers:[...fws.entries()].sort((a,b)=>b[1]-a[1]).map(([n])=>({n,mobile:'',email:'',active:true})),
+    descriptions:['Seal coat driveway','Hot crack fill and seal','Measure and quote resurface','Measure and quote new driveway','Repair and patch','Grade and pave','Look at drainage / water issue','Follow up on proposal','Stripe parking lot'],
+    items:[...items.entries()].sort((a,b)=>b[1]-a[1]).slice(0,25).map(([n])=>({n,p:null})),
+    accountTypes:['Due Upon Receipt','Net 15','Net 30','COD'],
+    contactMethods:['Phone','Email','Text'],
+    customerTypes:['Prospective Customer','Maintenance Customer','Commercial','HOA','Contractor'],
+    sources:['Existing Customer','Referral','Yard sign','Google','Facebook','Repeat seal list','Other'],
+    defaultStart:'09:00',defaultFinish:'17:00'
+  };
+}
+function cfg(){return D.cfg||(D.cfg=defaultCfg());}
+function statusKind(s){const st=cfg().statuses.find(x=>x.n===s);return st?st.k:(s==='In Progress'?'go':'new');}
+function pill(s){return `<span class="pill st-${statusKind(s)}">${esc(s||'—')}</span>`;}
+function activeFW(){return cfg().fieldworkers.filter(f=>f.active!==false).map(f=>f.n);}
+
+/* saving records: whole record to its live doc, with an edit stamp */
+async function saveRecord(kind,rec,why){
+  rec.updated=nowTS();rec.by=Store.uid||null;
+  const clean=JSON.parse(JSON.stringify(rec));
+  D.live[kind].set(String(rec.code),clean);rebuild();
+  try{await Store.set(kind,String(rec.code),clean);}
+  catch(e){console.error(e);toast(e.code==='quota_exceeded'?'The database is full. Open Settings → Data and run Compact.':'Could not save'+(e.code==='invalid_argument'?': you may not have permission to change records.':': '+(e.message||e.code)));throw e;}
+}
+function setStatus(j,s,note){
+  if(j.status===s)return;
+  (j.hist=j.hist||[]).push({s,from:j.status||null,at:nowTS(),by:Store.uid||null,note:note||undefined});
+  j.status=s;
+}
+async function nextJobCode(){
+  let n=D.maxJob+1;
+  for(let i=0;i<20;i++){const ex=Store.mode==='shared'?await Store.get('jobs',String(n)).catch(()=>null):null;if(!ex&&!D.jobs.has(String(n)))return String(n);n++;}
+  return String(n);
+}
+async function nextClientCode(){
+  let n=D.maxClient+1;
+  for(let i=0;i<20;i++){const ex=Store.mode==='shared'?await Store.get('clients',String(n)).catch(()=>null):null;if(!ex&&!D.clients.has(String(n)))return n;n++;}
+  return n;
+}
+
+/* ===== router ===== */
+const VIEWS={};
+let current='';
+function route(soft){
+  const h=(location.hash||'#dashboard').slice(1);
+  const [name,...rest]=h.split('-');const arg=rest.join('-');
+  const v=VIEWS[name]?name:'dashboard';
+  if(soft&&document.activeElement&&$('main').contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  const keepScroll=soft&&current===h;const y=window.scrollY;
+  current=h;
+  $$('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(VIEWS[v].nav||v)));
+  const main=$('main');
+  try{VIEWS[v].render(main,arg,soft);}catch(e){console.error(e);main.innerHTML=`<div class="banner warn">Something went wrong showing this page: ${esc(e.message)}</div>`;}
+  if(keepScroll)window.scrollTo(0,y);else if(!soft)window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',()=>route(false));
+function go(h){if(location.hash==='#'+h)route(false);else location.hash=h;}
+
+/* generic paged, sortable table */
+function pagedTable(host,{rows,cols,pageSize=50,onRow,state,empty='Nothing to show.'}){
+  state.page=state.page||0;
+  if(state.sort){const c=cols.find(c=>c.k===state.sort);if(c){const f=c.sv||c.v;rows=[...rows].sort((a,b)=>{const x=f(a),y=f(b);return (x>y?1:x<y?-1:0)*(state.dir||1);});}}
+  const pages=Math.max(1,Math.ceil(rows.length/pageSize));if(state.page>=pages)state.page=pages-1;
+  const slice=rows.slice(state.page*pageSize,(state.page+1)*pageSize);
+  host.innerHTML=!rows.length?`<div class="tw"><div class="empty">${esc(empty)}</div></div>`:
+  `<div class="tw"><table class="stack"><thead><tr>${cols.map(c=>`<th class="s ${c.n?'n':''}" data-k="${c.k}">${esc(c.t)}${state.sort===c.k?(state.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${slice.map((r,i)=>`<tr class="${onRow?'click':''}" data-i="${i}">${cols.map(c=>`<td class="${c.n?'n':''}">${c.h?c.h(r):esc(c.v(r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="pager"><span class="muted small">${(state.page*pageSize+1).toLocaleString()}–${Math.min(rows.length,(state.page+1)*pageSize).toLocaleString()} of ${rows.length.toLocaleString()}</span><button class="btn sm" data-p="-1" ${state.page?'':'disabled'}>Previous</button><button class="btn sm" data-p="1" ${state.page<pages-1?'':'disabled'}>Next</button></div>`;
+  $$('th.s',host).forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(state.sort===k)state.dir=-(state.dir||1);else{state.sort=k;state.dir=1;}state.page=0;pagedTable(host,{rows,cols,pageSize,onRow,state,empty});});
+  $$('[data-p]',host).forEach(b=>b.onclick=()=>{state.page+=+b.dataset.p;pagedTable(host,{rows,cols,pageSize,onRow,state,empty});host.scrollIntoView({block:'start'});});
+  if(onRow)$$('tbody tr',host).forEach(tr=>tr.onclick=e=>{if(e.target.closest('a,button'))return;onRow(slice[+tr.dataset.i]);});
+}
+
+/* client search for typeaheads */
+function clientMatches(q,limit=12){
+  q=q.trim().toLowerCase();if(!q)return [];
+  const qd=q.replace(/\D/g,'');const out=[];
+  for(const c of D.clients.values()){
+    if(c.test)continue;
+    const hay=`${c.code} ${c.name||''} ${c.s1||''} ${c.city||''} ${c.email||''} ${(c.contacts||[]).map(x=>(x.f||'')+' '+(x.l||'')).join(' ')}`.toLowerCase();
+    const ph=`${c.phone||''}${c.mobile||''}`.replace(/\D/g,'');
+    if(hay.includes(q)||(qd.length>=4&&ph.includes(qd))){out.push(c);if(out.length>=limit*4)break;}
+  }
+  out.sort((a,b)=>{const an=(a.name||'').toLowerCase().startsWith(q)?0:1,bn=(b.name||'').toLowerCase().startsWith(q)?0:1;return an-bn||(b.code-a.code);});
+  return out.slice(0,limit);
+}
+function typeahead(input,list,{search,label,pick}){
+  let hits=[],hi=-1;
+  const draw=()=>{list.hidden=!hits.length;list.innerHTML=hits.map((h,i)=>`<button type="button" class="${i===hi?'hi':''}" data-i="${i}">${label(h)}</button>`).join('');};
+  input.addEventListener('input',()=>{hits=search(input.value);hi=-1;draw();});
+  input.addEventListener('keydown',e=>{if(list.hidden)return;if(e.key==='ArrowDown'){hi=Math.min(hits.length-1,hi+1);draw();e.preventDefault();}else if(e.key==='ArrowUp'){hi=Math.max(0,hi-1);draw();e.preventDefault();}else if(e.key==='Enter'&&hi>=0){e.preventDefault();pick(hits[hi]);hits=[];draw();}});
+  list.addEventListener('mousedown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();pick(hits[+b.dataset.i]);hits=[];draw();}});
+  input.addEventListener('blur',()=>setTimeout(()=>{hits=[];draw();},150));
+}
+function opts(list,sel,blank){return (blank!=null?`<option value="">${esc(blank)}</option>`:'')+list.map(o=>{const v=typeof o==='string'?o:o.v,t=typeof o==='string'?o:o.t;return `<option value="${esc(v)}" ${String(v)===String(sel??'')?'selected':''}>${esc(t)}</option>`;}).join('');}
+function withCurrent(list,cur){return cur&&!list.includes(cur)?[...list,cur]:list;}
+
+/* ===== Create / edit client ===== */
+function clientForm(existing,{then}={}){
+  const c=existing?JSON.parse(JSON.stringify(existing)):{state:'Indiana',acct:cfg().accountTypes[0]};
+  const mc=(c.contacts||[]).find(x=>x.main)||(c.contacts||[])[0]||{};
+  const C=cfg();
+  const m=openModal(`<form id="cf" novalidate>
+  <div class="mh"><h2>${existing?'Edit Client '+esc(c.code):'Create New Client'}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="mb">
+   <fieldset><legend>Client Details</legend><div class="grid g2">
+    <div>
+     <label class="f"><span class="req">Client Name</span><input name="name" value="${esc(c.name)}" required autofocus autocomplete="off"></label>
+     <label class="f"><span>Phone Number</span><input name="phone" value="${esc(c.phone)}" inputmode="tel"></label>
+     <label class="f"><span>Fax</span><input name="fax" value="${esc(c.fax)}" inputmode="tel"></label>
+     <label class="f"><span>Mobile Number</span><input name="mobile" value="${esc(c.mobile)}" inputmode="tel"></label>
+     <label class="f"><span>Email</span><input name="email" type="email" value="${esc(c.email)}"></label>
+    </div><div>
+     <label class="f"><span class="req">Account Type</span><select name="acct">${opts(withCurrent(C.accountTypes,c.acct),c.acct)}</select></label>
+     <label class="f"><span>Contact Method</span><select name="comm">${opts(withCurrent(C.contactMethods,c.comm),c.comm,'None')}</select></label>
+     <label class="f"><span>Customer Type</span><select name="ctype">${opts(withCurrent(C.customerTypes,c.ctype),c.ctype,'None')}</select></label>
+     <label class="f"><span>How did they hear about us</span><select name="ref">${opts(withCurrent(C.sources,c.ref),c.ref,'None')}</select></label>
+     ${existing?`<label class="f"><span>Status</span><label class="chk"><input type="checkbox" name="active" ${c.inactive?'':'checked'}> Active client</label></label>`:''}
+    </div></div></fieldset>
+   <fieldset><legend>Main Address</legend><div class="grid g2">
+    <div>
+     <label class="f"><span class="req">Street 1</span><input name="s1" value="${esc(c.s1)}" required></label>
+     <label class="f"><span>Street 2</span><input name="s2" value="${esc(c.s2)}"></label>
+     <label class="f"><span>City</span><input name="city" value="${esc(c.city)}"></label>
+    </div><div>
+     <label class="f"><span>ZIP code</span><input name="zip" value="${esc(c.zip)}" inputmode="numeric"></label>
+     <label class="f"><span class="req">State</span><input name="state" value="${esc(c.state||'Indiana')}" required></label>
+    </div></div></fieldset>
+   <fieldset><legend>Main Contact</legend><div class="grid g2">
+    <div><label class="f"><span>First name</span><input name="cf" value="${esc(mc.f)}"></label>
+     <label class="f"><span>Last name</span><input name="cl" value="${esc(mc.l)}"></label>
+     <label class="f"><span>Email</span><input name="ce" value="${esc(mc.e)}"></label></div>
+    <div><label class="f"><span>Phone</span><input name="cp" value="${esc(mc.p)}" inputmode="tel"></label>
+     <label class="f"><span>Mobile</span><input name="cm" value="${esc(mc.m)}" inputmode="tel"></label></div></div></fieldset>
+   <fieldset><legend>Custom Fields</legend><div class="grid g2">
+    <div><label class="f"><span>Crackfill Price</span><input name="cfp" value="${esc(c.cf??c.cfRaw??'')}" inputmode="decimal"></label>
+     <label class="f"><span>Installation Date</span><input name="inst" type="date" value="${esc((c.inst||'').slice(0,10))}"></label></div>
+    <div><label class="f"><span>Square Footage</span><input name="sqft" value="${esc(c.sqft??c.sqftRaw??'')}" inputmode="numeric"></label>
+     <label class="f"><span>Seal Price</span><input name="seal" value="${esc(c.seal??'')}" inputmode="decimal"></label></div></div>
+    <label class="f top"><span>Notes</span><textarea name="notes">${esc(c.notes)}</textarea></label></fieldset>
+   <p class="muted small" id="dupwarn"></p>
+  </div>
+  <div class="mf"><span class="muted small">${existing?'Client code '+esc(c.code):'A client code is assigned on save'}</span><div class="acts">
+   <button type="button" class="btn" data-close>Cancel</button>
+   <button type="submit" class="btn" value="job">Save &amp; Create Job</button>
+   <button type="submit" class="btn pri" value="close">Save &amp; Close</button></div></div></form>`);
+  const f=$('#cf',m);
+  const warn=debounce(()=>{const p=(f.phone.value||f.mobile.value).replace(/\D/g,'');if(p.length<10){$('#dupwarn',m).textContent='';return;}
+    const hit=[...D.clients.values()].find(x=>x.code!==c.code&&`${x.phone||''}${x.mobile||''}`.replace(/\D/g,'').includes(p.slice(-10)));
+    $('#dupwarn',m).textContent=hit?`Heads up: ${hit.name} (client ${hit.code}) already has this phone number.`:'';},300);
+  f.phone.oninput=warn;f.mobile.oninput=warn;
+  let action='close';$$('button[type=submit]',f).forEach(b=>b.onclick=()=>action=b.value);
+  f.onsubmit=async e=>{e.preventDefault();
+    const v=n=>f[n].value.trim();
+    if(!v('name')||!v('s1')||!v('state')){toast('Client Name, Street 1 and State are required');(!v('name')?f.name:!v('s1')?f.s1:f.state).focus();return;}
+    const rec=existing?c:{code:await nextClientCode(),created:nowTS()};
+    Object.assign(rec,{name:v('name'),phone:phoneFmt(v('phone'))||undefined,fax:v('fax')||undefined,mobile:phoneFmt(v('mobile'))||undefined,email:v('email').toLowerCase()||undefined,
+      acct:v('acct'),comm:v('comm')||undefined,ctype:v('ctype')||undefined,ref:v('ref')||undefined,s1:v('s1'),s2:v('s2')||undefined,city:v('city')||undefined,zip:v('zip')||undefined,state:v('state'),
+      cf:num(v('cfp'))??undefined,cfRaw:num(v('cfp'))==null&&v('cfp')?v('cfp'):undefined,inst:v('inst')||undefined,sqft:num(v('sqft'))??undefined,sqftRaw:num(v('sqft'))==null&&v('sqft')?v('sqft'):undefined,seal:num(v('seal'))??undefined,notes:v('notes')||undefined});
+    if(existing){if(f.active.checked)delete rec.inactive;else rec.inactive=true;}
+    const others=(rec.contacts||[]).filter(x=>x!==mc&&!(x.main));
+    const newMain={f:v('cf')||undefined,l:v('cl')||undefined,e:v('ce')||undefined,p:phoneFmt(v('cp'))||undefined,m:phoneFmt(v('cm'))||undefined,main:true};
+    rec.contacts=(newMain.f||newMain.l||newMain.e||newMain.p||newMain.m)?[newMain,...others]:others;
+    if(!rec.contacts.length)delete rec.contacts;
+    try{await saveRecord('clients',rec);}catch(e){return;}
+    m.close();toast(existing?'Client saved':`Client ${rec.code} created`);
+    if(then)then(rec);else if(action==='job')jobForm(null,{client:rec});else go('client-'+rec.code);
+  };
+}
+
+/* ===== Create / edit job ===== */
+function jobForm(existing,{client,date,fw,type,follow}={}){
+  const C=cfg();
+  const j=existing?JSON.parse(JSON.stringify(existing)):{};
+  let cl=existing?D.clients.get(String(j.client)):client||null;
+  const d0=(j.start||'').slice(0,10)||date||todayStr();
+  const sites=c=>{if(!c)return [];const list=[{v:'main',t:'Main address: '+addr(c)}];const seen=new Set([addr(c).toLowerCase()]);
+    for(const x of D.byClient.get(String(c.code))||[]){const a=addr(x);if(a&&!seen.has(a.toLowerCase())){seen.add(a.toLowerCase());list.push({v:'job:'+x.code,t:(x.site?x.site+': ':'')+a});}}
+    list.push({v:'new',t:'New location…'});return list;};
+  const contacts=c=>c?[{v:'',t:c.name+' (client)'},...(c.contacts||[]).map((x,i)=>({v:String(i),t:[x.f,x.l].filter(Boolean).join(' ')+(x.p||x.m?' · '+(x.p||x.m):'')}))]:[];
+  const yn=(n,val)=>`<select name="${n}">${opts(['Yes','No'],val,'—')}</select>`;
+  const m=openModal(`<form id="jf" novalidate>
+  <div class="mh"><h2>${existing?'Edit Job '+esc(j.code):follow?'Create Follow-up Job':'Create a Job'}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="mb">
+   <fieldset><legend>Client Information</legend>
+    <label class="f"><span class="req">Search for Client</span><div class="ta"><input id="cs" placeholder="Enter client name, address, phone or code…" autocomplete="off" value="${esc(cl?cl.name+' · '+cl.code:'')}" ${existing?'disabled':''}><div class="tal" id="csl" hidden></div></div></label>
+    <div id="cinfo" class="muted small" style="margin:-2px 0 6px"></div>
+    <label class="f"><span>Select Location</span><select name="loc" id="loc"></select></label>
+    <div id="newloc" hidden><div class="grid g2"><div>
+     <label class="f"><span>Site name</span><input name="site" placeholder="e.g. Rental, Daughter's house"></label>
+     <label class="f"><span>Street 1</span><input name="ns1"></label><label class="f"><span>Street 2</span><input name="ns2"></label></div><div>
+     <label class="f"><span>City</span><input name="ncity"></label><label class="f"><span>ZIP code</span><input name="nzip"></label><label class="f"><span>State</span><input name="nstate" value="Indiana"></label></div></div></div>
+    <label class="f"><span>Select Contact</span><select name="contact" id="ctc"></select></label>
+    ${!existing?`<p class="small" style="margin:4px 0 0"><button type="button" class="btn sm" id="newc">+ New client</button></p>`:''}
+   </fieldset>
+   <fieldset><legend>Basic Job Details</legend>
+    <label class="f"><span class="req">Job Type</span><select name="type" required>${opts(withCurrent(C.jobTypes.filter(t=>t.active!==false).map(t=>t.n),j.type||type),j.type||type,'None')}</select></label>
+    <label class="f"><span>Job Description</span><select name="dpreset">${opts(C.descriptions,'','None')}</select></label>
+    <label class="f top"><span></span><textarea name="desc" placeholder="Description of the work">${esc(j.desc)}</textarea></label>
+    <label class="f top"><span>Special Instructions</span><textarea name="si" placeholder="Gate code, call first, can email info…">${esc(j.si??(follow?follow.si:''))}</textarea></label>
+    <label class="f"><span>Priority</span><select name="prio">${opts(['Normal','High'],j.prio||'Normal')}</select></label>
+   </fieldset>
+   <fieldset><legend>Schedule</legend><div class="grid g2"><div>
+     <label class="f"><span class="req">Start Date</span><input type="date" name="sd" value="${esc(d0)}"></label>
+     <label class="f"><span class="req">Start Time</span><input type="time" name="stime" value="${esc((j.start||'').slice(11,16)||C.defaultStart)}"></label></div><div>
+     <label class="f"><span>Finish Date</span><input type="date" name="fd" value="${esc((j.finish||'').slice(0,10)||d0)}"></label>
+     <label class="f"><span>Finish Time</span><input type="time" name="ftime" value="${esc((j.finish||'').slice(11,16)||C.defaultFinish)}"></label></div></div>
+    <label class="f"><span>Fieldworker</span><select name="fw">${opts(withCurrent(activeFW(),j.fw||fw),j.fw||fw,'Unassigned')}</select></label>
+    ${existing?`<label class="f"><span>Status</span><select name="status">${opts(withCurrent(C.statuses.map(s=>s.n),j.status),j.status)}</select></label>`:''}
+   </fieldset>
+   <fieldset><legend>Job Custom Fields</legend><div class="grid g2"><div>
+     <label class="f"><span>Ok to go out without call/appointment?</span>${yn('okNoAppt',j.okNoAppt)}</label>
+     <label class="f"><span>Text or Called Customer?</span>${yn('contacted',j.contacted)}</label>
+     <label class="f"><span>Customer NOT reached / date called or message left</span><input type="datetime-local" name="notReached" value="${esc(j.notReached||'')}"></label></div><div>
+     <label class="f"><span>Driveway / Job has been looked at?</span>${yn('lookedAt',j.lookedAt)}</label>
+     <label class="f"><span>Proposal Sent?</span>${yn('propSent',j.propSent)}</label>
+     <label class="f"><span>Square footage</span><input name="sqft" inputmode="numeric" value="${esc(j.sqft??'')}"></label></div></div>
+    <label class="f top"><span>Additional Details</span><textarea name="add">${esc(j.add)}</textarea></label>
+   </fieldset>
+  </div>
+  <div class="mf"><div class="acts">
+    <label class="chk"><input type="checkbox" name="alert" ${existing?'':'checked'}> Alert Fieldworker</label>
+    <label class="chk"><input type="checkbox" name="emailc"> Email Details to Client</label>
+    <label class="chk"><input type="checkbox" name="dispatch" ${existing?'':'checked'}> Dispatch</label></div>
+   <div class="acts"><button type="button" class="btn" data-close>Cancel</button>
+    <button type="submit" class="btn" value="detail">Save &amp; Add Detail</button>
+    <button type="submit" class="btn pri" value="close">Save &amp; Close</button></div></div></form>`);
+  const f=$('#jf',m);
+  const fill=()=>{
+    $('#loc',m).innerHTML=opts(sites(cl),existing?(j.s1&&cl&&addr(j)!==addr(cl)?'cur':'main'):'main');
+    if(existing&&cl&&addr(j)!==addr(cl)){$('#loc',m).insertAdjacentHTML('afterbegin',`<option value="cur" selected>${esc((j.site?j.site+': ':'')+addr(j))}</option>`);}
+    $('#ctc',m).innerHTML=opts(contacts(cl),'');
+    $('#cinfo',m).innerHTML=cl?`${esc(addr(cl))}${cl.phone?' · '+esc(cl.phone):''}${cl.seal?' · Seal price '+money(cl.seal):''}${cl.sqft?' · '+cl.sqft.toLocaleString()+' sq ft':''}`:'';
+    $('#newloc',m).hidden=$('#loc',m).value!=='new';
+  };
+  $('#loc',m).onchange=()=>{$('#newloc',m).hidden=$('#loc',m).value!=='new';};
+  f.dpreset.onchange=()=>{if(f.dpreset.value){f.desc.value=f.desc.value?f.desc.value+'\n'+f.dpreset.value:f.dpreset.value;f.dpreset.value='';}};
+  f.sd.onchange=()=>{if(!f.fd.value||f.fd.value<f.sd.value)f.fd.value=f.sd.value;};
+  if(!existing){
+    typeahead($('#cs',m),$('#csl',m),{search:q=>clientMatches(q),label:c=>`<b>${esc(c.name)}</b> <span class="muted">· ${esc(c.code)} · ${esc(addr(c))}${c.phone?' · '+esc(c.phone):''}</span>`,pick:c=>{cl=c;$('#cs',m).value=c.name+' · '+c.code;fill();}});
+    $('#newc',m).onclick=()=>clientForm(null,{then:c=>{cl=c;$('#cs',m).value=c.name+' · '+c.code;fill();}});
+  }
+  fill();
+  let action='close';$$('button[type=submit]',f).forEach(b=>b.onclick=()=>action=b.value);
+  f.onsubmit=async e=>{e.preventDefault();
+    const v=n=>(f[n]?f[n].value:'').trim();
+    if(!cl){toast('Pick a client first');$('#cs',m).focus();return;}
+    if(!v('type')){toast('Choose a Job Type');f.type.focus();return;}
+    if(!v('sd')){toast('Choose a start date');return;}
+    const rec=existing?j:{code:await nextJobCode(),created:nowTS(),status:'Not Dispatched',hist:[{s:'Not Dispatched',at:nowTS(),by:Store.uid||null}]};
+    rec.client=cl.code;rec.cname=cl.name;
+    const loc=v('loc');
+    if(loc==='main'){Object.assign(rec,{s1:cl.s1,s2:cl.s2,city:cl.city,state:cl.state,zip:cl.zip});delete rec.site;}
+    else if(loc.startsWith('job:')){const x=D.jobs.get(loc.slice(4));if(x)Object.assign(rec,{s1:x.s1,s2:x.s2,city:x.city,state:x.state,zip:x.zip,site:x.site});}
+    else if(loc==='new'){if(!v('ns1')){toast('Enter the new location street');f.ns1.focus();return;}Object.assign(rec,{site:v('site')||undefined,s1:v('ns1'),s2:v('ns2')||undefined,city:v('ncity')||undefined,zip:v('nzip')||undefined,state:v('nstate')||'Indiana'});}
+    const ct=v('contact');const cc=ct!==''&&cl.contacts?cl.contacts[+ct]:null;
+    rec.contact=cc?[cc.f,cc.l].filter(Boolean).join(' '):undefined;
+    rec.phone=(cc&&(cc.p))||cl.phone;rec.mobile=(cc&&cc.m)||cl.mobile;rec.email=(cc&&cc.e)||cl.email;
+    Object.assign(rec,{type:v('type'),desc:v('desc')||undefined,si:v('si')||undefined,prio:v('prio')==='High'?'High':undefined,
+      start:`${v('sd')}T${v('stime')||C.defaultStart}`,finish:`${v('fd')||v('sd')}T${v('ftime')||C.defaultFinish}`,fw:v('fw')||undefined,
+      okNoAppt:v('okNoAppt')||undefined,contacted:v('contacted')||undefined,notReached:v('notReached')||undefined,lookedAt:v('lookedAt')||undefined,propSent:v('propSent')||undefined,
+      sqft:num(v('sqft'))??undefined,add:v('add')||undefined});
+    if(follow)rec.followOf=follow.code;
+    if(existing&&v('status')&&v('status')!==j.status)setStatus(rec,v('status'));
+    if(f.dispatch.checked&&!FINAL.has(rec.status)&&['Not Dispatched','Assigned'].includes(rec.status)){if(!rec.fw){toast('Pick a fieldworker to dispatch to');f.fw.focus();return;}setStatus(rec,'Dispatched');}
+    else if(!existing&&rec.fw&&rec.status==='Not Dispatched')setStatus(rec,'Assigned');
+    try{await saveRecord('jobs',rec);}catch(e){return;}
+    m.close();toast(existing?`Job ${rec.code} saved`:`Job ${rec.code} created${rec.status==='Dispatched'?' and dispatched to '+rec.fw:''}`);
+    if(f.alert.checked&&rec.fw)alertFieldworker(rec);
+    if(f.emailc.checked)emailClient(rec);
+    if(action==='detail'||!existing)go('job-'+hashCode(rec.code));else route(true);
+  };
+}
+
+/* Alerts: the job is already live on the fieldworker's Field page; this also prepares a text/email they can send. */
+function jobSummary(j){return `Job ${j.code} – ${j.type}\n${j.cname}\n${addr(j)}\n${fmtD(j.start)} ${fmtT(j.start)}${j.phone?'\nPhone: '+j.phone:''}${j.si?'\nNotes: '+j.si:''}${j.desc?'\n'+j.desc:''}\nMap: ${mapUrl(j)}`;}
+function alertFieldworker(j){
+  const w=cfg().fieldworkers.find(x=>x.n===j.fw)||{};
+  const body=jobSummary(j);
+  sendSheet(`Alert ${j.fw}`,`${esc(j.fw)} sees this job on their Field page right away. To also text or email it:`,body,w.mobile,w.email,`New job ${j.code}: ${j.type}`);
+}
+function emailClient(j){
+  const c=cfg().company;
+  const body=`Hello ${j.cname},\n\nThis confirms your appointment with ${c.name}:\n${j.type}\n${fmtD(j.start)} at ${fmtT(j.start)}\n${addr(j)}\n\nReply or call ${c.phone||'us'} with any questions.\n\n${c.name}`;
+  sendSheet('Email details to client','Copy or open this message to send it to the client:',body,j.mobile,j.email,`${c.name} appointment ${fmtD(j.start)}`);
+}
+function sendSheet(title,lead,body,phone,email,subject){
+  const sms=phone?`sms:${phone.replace(/[^\d+]/g,'')}?&body=${encodeURIComponent(body)}`:'';
+  const mail=email?`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`:'';
+  const m=openModal(`<div class="mh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Close">×</button></div>
+   <div class="mb"><p>${lead}</p><textarea id="sb" style="min-height:180px">${esc(body)}</textarea>
+   <p class="small muted">${phone?'Mobile: '+esc(phone):'No mobile number on file.'} ${email?' · Email: '+esc(email):' · No email on file.'}</p></div>
+   <div class="mf"><span></span><div class="acts"><button class="btn" id="cp">Copy text</button>${sms?`<a class="btn" href="${esc(sms)}">Open in Messages</a>`:''}${mail?`<a class="btn pri" href="${esc(mail)}">Open in Email</a>`:''}<button class="btn" data-close>Done</button></div></div>`,{size:'sm'});
+  $('#cp',m).onclick=async()=>{try{await navigator.clipboard.writeText($('#sb',m).value);toast('Copied');}catch(e){$('#sb',m).select();toast('Select all and copy');}};
+}
+
+/* ===== Dashboard ===== */
+VIEWS.dashboard={render(main){
+  const today=todayStr();const jobs=[...D.jobs.values()];
+  const active=jobs.filter(j=>!FINAL.has(j.status));
+  const todays=jobs.filter(j=>(j.start||'').startsWith(today)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  const y=today.slice(0,4);
+  const revOf=j=>(j.invDate||j.created||'');
+  let ytd=0;const byM=new Map();
+  const months=[];{const d=pdate(today);d.setDate(1);for(let i=11;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);months.push(`${x.getFullYear()}-${pad(x.getMonth()+1)}`);}}
+  for(const j of jobs){if(!j.inv)continue;const t=jobTotal(j);const k=revOf(j).slice(0,7);if(k.startsWith(y))ytd+=t;byM.set(k,(byM.get(k)||0)+t);}
+  const mx=Math.max(1,...months.map(k=>byM.get(k)||0));
+  const perFW=new Map();for(const j of active){const k=j.fw||'Unassigned';perFW.set(k,(perFW.get(k)||0)+1);}
+  const fwRows=[...perFW.entries()].sort((a,b)=>b[1]-a[1]);const fmx=Math.max(1,...fwRows.map(r=>r[1]));
+  const toInvoice=jobs.filter(j=>j.status==='Finished'&&!j.inv&&(j.items||[]).length);
+  const follow=followUps().slice(0,8);
+  main.innerHTML=`${banners()}
+  <div class="head"><div><h1>Dashboard</h1><p>${esc(fmtD(today))} · ${todays.length} job${todays.length===1?'':'s'} on the schedule today</p></div>
+   <div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="nc">Create a Client</button></div></div>
+  <div class="grid g4" style="margin-bottom:16px">
+   <div class="panel kpi"><b>${todays.length}</b><span>Jobs today</span></div>
+   <div class="panel kpi"><b>${active.length}</b><span>Active jobs</span></div>
+   <div class="panel kpi"><b>${toInvoice.length}</b><span>Finished, priced, not invoiced</span></div>
+   <div class="panel kpi"><b>${moneyK(ytd)}</b><span>Invoiced in ${y}</span></div></div>
+  <div class="grid g2" style="margin-bottom:16px">
+   <div class="panel"><h2>Revenue per Month</h2><p class="muted small" style="margin:2px 0 0">Invoiced line items, last 12 months</p>
+    <div class="bars">${months.map(k=>{const v=byM.get(k)||0;return `<div class="b" title="${esc(MON[+k.slice(5)-1]+' '+k.slice(0,4)+': '+money(v))}"><em>${v?moneyK(v):''}</em><i style="height:${(v/mx*100).toFixed(1)}%"></i><span>${MON[+k.slice(5)-1]}</span></div>`;}).join('')}</div></div>
+   <div class="panel"><h2>Active Jobs per Fieldworker</h2><p class="muted small" style="margin:2px 0 10px">Jobs not yet finished, completed or closed</p>
+    ${fwRows.length?`<div class="hb">${fwRows.map(([n,c])=>`<a href="#jobs" data-fw="${esc(n)}">${esc(n)}</a><i style="width:${(c/fmx*100).toFixed(1)}%"></i><b>${c}</b>`).join('')}</div>`:'<div class="empty">No active jobs.</div>'}</div></div>
+  <div class="grid g2">
+   <div class="panel"><h2>Today</h2>${todays.length?`<div class="tw" style="margin-top:8px"><table><tbody>${todays.map(j=>`<tr class="click" data-j="${esc(j.code)}"><td class="nowrap">${esc(fmtT(j.start))}</td><td><b>${esc(j.cname)}</b><br><span class="muted small">${esc(j.type)} · ${esc(addr(j))}</span></td><td>${esc(j.fw||'Unassigned')}</td><td>${pill(j.status)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nothing scheduled today.</div>'}</div>
+   <div class="panel"><h2>Proposals to follow up</h2><p class="muted small" style="margin:2px 0 8px">Estimate visits finished 7+ days ago with no newer job for the client</p>
+    ${follow.length?`<div class="tw"><table><tbody>${follow.map(j=>`<tr class="click" data-j="${esc(j.code)}"><td><b>${esc(j.cname)}</b><br><span class="muted small">${esc(j.type)} · ${esc(j.fw||'')}</span></td><td class="nowrap">${esc(fmtD(j.afin||j.start))}</td></tr>`).join('')}</tbody></table></div><p class="small"><a href="#reports-followup">See all follow-ups</a></p>`:'<div class="empty">No proposals waiting.</div>'}</div></div>`;
+  $('#nj').onclick=()=>jobForm(null);$('#nc').onclick=()=>clientForm(null);
+  $$('[data-j]',main).forEach(r=>r.onclick=()=>go('job-'+hashCode(r.dataset.j)));
+  $$('[data-fw]',main).forEach(a=>a.onclick=e=>{e.preventDefault();jobsState.fw=a.dataset.fw==='Unassigned'?'__none':a.dataset.fw;jobsState.show='active';go('jobs');});
+}};
+const ESTIMATE_TYPES=/proposal|what it needs|look at|on call|information|questions|update|2nd call|3rd call|follow|resend|existing|returning/i;
+function followUps(days=7){
+  const cut=addDays(todayStr(),-days);const lim=addDays(todayStr(),-120);const out=[];
+  for(const [code,list] of D.byClient){
+    const last=list[0];if(!last)continue;
+    if(last.status==='Finished'&&!last.inv&&ESTIMATE_TYPES.test(last.type||'')){const d=(last.afin||last.start||'').slice(0,10);if(d<=cut&&d>=lim)out.push(last);}
+  }
+  return out.sort((a,b)=>(b.afin||b.start||'').localeCompare(a.afin||a.start||''));
+}
+function banners(){
+  let h='';
+  if(Store.backend==='supabase'&&!D.jobs.size)h+=`<div class="banner warn"><b>No records yet.</b> ${Store.canEdit?'Go to <a href="#import">Import</a> and upload the file <b>Phillips Paving initial data.json</b> to load the 8 years of history.':'The office has not loaded the records yet.'}</div>`;
+  if(Store.mode==='local')h+=`<div class="banner warn"><b>Not connected to the shared database.</b> Changes are kept in this browser only. Open this page from its claude.ai link while signed in to share data with everyone.</div>`;
+  if(Store.mode==='shared'&&Store.canEdit){const lb=D.meta.lastBackup;const age=lb?Math.floor((pdate(todayStr())-pdate(lb))/864e5):null;
+    if(age==null||age>=7)h+=`<div class="banner warn">${lb?`Last full backup was ${age} days ago.`:'No full backup downloaded yet.'} <a href="#import">Download a backup</a> (takes a few seconds).</div>`;}
+  return h;
+}
+
+/* ===== Clients ===== */
+const clientsState={q:'',sort:'code',dir:-1,page:0,show:'all'};
+VIEWS.clients={render(main){
+  main.innerHTML=`<div class="head"><div><h1>Clients</h1><p>${D.clients.size.toLocaleString()} clients</p></div><div class="acts"><button class="btn pri" id="nc">Create a Client</button><button class="btn" id="exp">Export CSV</button></div></div>
+   <div class="filters"><input class="search" id="q" placeholder="Search name, address, phone, email or code" value="${esc(clientsState.q)}" style="max-width:420px;flex:2 1 260px">
+   <select id="show">${opts([{v:'all',t:'All clients'},{v:'active',t:'Active only'},{v:'dups',t:'Possible duplicates'},{v:'seal',t:'Have a seal price'},{v:'nojobs',t:'No jobs yet'}],clientsState.show)}</select></div><div id="tbl"></div>`;
+  const draw=()=>{
+    const q=clientsState.q.trim().toLowerCase();const qd=q.replace(/\D/g,'');
+    let rows=[...D.clients.values()];
+    if(clientsState.show==='active')rows=rows.filter(c=>!c.inactive&&!c.test);
+    if(clientsState.show==='dups')rows=rows.filter(c=>c.dup);
+    if(clientsState.show==='seal')rows=rows.filter(c=>c.seal);
+    if(clientsState.show==='nojobs')rows=rows.filter(c=>!D.byClient.has(String(c.code)));
+    if(q)rows=rows.filter(c=>`${c.code} ${c.name||''} ${c.s1||''} ${c.city||''} ${c.email||''}`.toLowerCase().includes(q)||(qd.length>=4&&`${c.phone||''}${c.mobile||''}`.replace(/\D/g,'').includes(qd)));
+    pagedTable($('#tbl'),{rows,state:clientsState,onRow:c=>go('client-'+c.code),cols:[
+      {k:'code',t:'Code',v:c=>c.code,n:1},{k:'name',t:'Client Name',v:c=>c.name||'',h:c=>`<b>${esc(c.name)}</b>${c.inactive?' <span class="pill">Inactive</span>':''}${c.dup?' <span class="pill st-go">Possible duplicate</span>':''}`},
+      {k:'s1',t:'Address',v:c=>addr(c)},{k:'phone',t:'Phone',v:c=>c.phone||c.mobile||'',h:c=>`<span class="nowrap">${esc(c.phone||c.mobile||'')}</span>`},
+      {k:'jobs',t:'Jobs',v:c=>(D.byClient.get(String(c.code))||[]).length,n:1},
+      {k:'last',t:'Last job',v:c=>{const l=D.byClient.get(String(c.code));return l&&l[0]?fmtD(l[0].start):'';},sv:c=>{const l=D.byClient.get(String(c.code));return l&&l[0]?l[0].start||'':'';}}]});
+  };
+  const qi=$('#q');qi.oninput=debounce(()=>{clientsState.q=qi.value;clientsState.page=0;draw();},200);
+  $('#show').onchange=e=>{clientsState.show=e.target.value;clientsState.page=0;draw();};
+  $('#nc').onclick=()=>clientForm(null);
+  $('#exp').onclick=()=>exportClientsCSV();
+  draw();
+}};
+
+VIEWS.client={nav:'clients',render(main,arg){
+  const c=D.clients.get(arg);
+  if(!c){main.innerHTML=`<div class="empty">Client ${esc(arg)} not found. <a href="#clients">Back to clients</a></div>`;return;}
+  const jobs=D.byClient.get(String(c.code))||[];
+  const rev=jobs.filter(j=>j.inv).reduce((s,j)=>s+jobTotal(j),0);
+  const sites=[...new Map(jobs.filter(j=>addr(j)&&addr(j).toLowerCase()!==addr(c).toLowerCase()).map(j=>[addr(j).toLowerCase(),j])).values()];
+  const kv=(k,v)=>v!=null&&v!==''?`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`:'';
+  main.innerHTML=`<div class="head"><div><p class="small"><a href="#clients">Clients</a></p><h1>${esc(c.name)}</h1><p>Client ${esc(c.code)} · ${esc(addr(c))}${c.inactive?' · Inactive':''}</p></div>
+   <div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="ed">Edit Client</button><a class="btn" href="${esc(mapUrl(c))}" target="_blank" rel="noopener">Map</a></div></div>
+   ${c.dup&&D.clients.get(String(c.dup))?`<div class="banner warn">This client shares a phone number with <a href="#client-${esc(c.dup)}">${esc(D.clients.get(String(c.dup)).name)} (client ${esc(c.dup)})</a>. They may be the same person.</div>`:''}
+   <div class="grid g3" style="margin-bottom:16px">
+    <div class="panel"><div class="sec">Client Details</div><dl class="kv">${kv('Phone',c.phone)}${kv('Mobile',c.mobile)}${kv('Fax',c.fax)}${kv('Email',c.email)}${kv('Account type',c.acct)}${kv('Contact method',c.comm)}${kv('Customer type',c.ctype)}${kv('Heard about us',c.ref)}${kv('Created',fmtD(c.created))}</dl>
+     ${c.phone||c.mobile?`<p class="small">Call: <a href="tel:${esc((c.phone||c.mobile).replace(/[^\d+]/g,''))}">${esc(c.phone||c.mobile)}</a></p>`:''}</div>
+    <div class="panel"><div class="sec">Custom Fields</div><dl class="kv">${kv('Square footage',c.sqft?c.sqft.toLocaleString()+' sq ft':c.sqftRaw)}${kv('Seal price',c.seal!=null?money(c.seal):null)}${kv('Crackfill price',c.cf!=null?money(c.cf):c.cfRaw)}${kv('Installation date',c.inst?fmtD(c.inst):null)}</dl>${c.notes?`<p class="small" style="white-space:pre-wrap">${esc(c.notes)}</p>`:''}${!c.sqft&&!c.seal&&!c.cf&&!c.inst&&!c.notes?'<p class="muted small">None recorded.</p>':''}</div>
+    <div class="panel"><div class="sec">Summary</div><dl class="kv"><dt>Jobs</dt><dd>${jobs.length}</dd><dt>Invoiced</dt><dd>${money(rev)}</dd><dt>Last job</dt><dd>${jobs[0]?esc(fmtD(jobs[0].start)+' · '+jobs[0].type):'—'}</dd></dl></div></div>
+   <div class="grid g2" style="margin-bottom:16px">
+    <div class="panel"><div class="sec">Contacts</div>${(c.contacts||[]).length?(c.contacts||[]).map(x=>`<p style="margin:4px 0"><b>${esc([x.f,x.l].filter(Boolean).join(' ')||'Contact')}</b>${x.main?' <span class="pill">Main</span>':''}<br><span class="small muted">${esc([x.p,x.m,x.e].filter(Boolean).join(' · '))}</span></p>`).join(''):'<p class="muted small">No extra contacts. Add one with Edit Client.</p>'}</div>
+    <div class="panel"><div class="sec">Sites</div><p style="margin:4px 0"><b>Main</b><br><span class="small">${esc(addr(c))}</span></p>${sites.map(j=>`<p style="margin:4px 0"><b>${esc(j.site||'Other location')}</b><br><span class="small">${esc(addr(j))}</span></p>`).join('')}</div></div>
+   <h2 style="margin:6px 0 10px">Job history</h2><div id="tbl"></div>`;
+  $('#nj').onclick=()=>jobForm(null,{client:c});$('#ed').onclick=()=>clientForm(D.clients.get(arg));
+  pagedTable($('#tbl'),{rows:jobs,state:{},onRow:j=>go('job-'+hashCode(j.code)),empty:'No jobs yet.',cols:[
+    {k:'code',t:'Job',v:j=>j.code,n:1},{k:'start',t:'Start',v:j=>fmtD(j.start),sv:j=>j.start||''},{k:'type',t:'Job Type',v:j=>j.type||''},
+    {k:'fw',t:'Fieldworker',v:j=>j.fw||''},{k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1},
+    {k:'notes',t:'Notes',v:j=>[j.si,j.cn].filter(Boolean).join(' · ').slice(0,140)}]});
+}};
+
+/* ===== Jobs ===== */
+const jobsState={q:'',status:'',type:'',fw:'',from:'',to:'',show:'all',sort:'start',dir:-1,page:0};
+VIEWS.jobs={render(main){
+  const C=cfg();
+  const types=[...new Set([...C.jobTypes.map(t=>t.n)])];
+  main.innerHTML=`<div class="head"><div><h1>Jobs</h1><p id="cnt"></p></div><div class="acts"><button class="btn pri" id="nj">Create a Job</button><button class="btn" id="exp">Export CSV</button></div></div>
+  <div class="filters"><input id="q" placeholder="Search client, address, job number, notes" value="${esc(jobsState.q)}" style="flex:2 1 240px;max-width:380px">
+   <select id="show">${opts([{v:'all',t:'All jobs'},{v:'active',t:'Active (not finished)'},{v:'toinv',t:'Finished, not invoiced'},{v:'inv',t:'Invoiced'}],jobsState.show)}</select>
+   <select id="status">${opts(C.statuses.map(s=>s.n),jobsState.status,'Any status')}</select>
+   <select id="type">${opts(types,jobsState.type,'Any job type')}</select>
+   <select id="fw">${opts([{v:'__none',t:'Unassigned'},...cfg().fieldworkers.map(f=>f.n)],jobsState.fw,'Any fieldworker')}</select>
+   <input type="date" id="from" value="${esc(jobsState.from)}" title="Start date from" aria-label="Start date from"><input type="date" id="to" value="${esc(jobsState.to)}" title="Start date to" aria-label="Start date to">
+   <button class="btn sm" id="clr">Clear</button></div><div id="tbl"></div>`;
+  const draw=()=>{const rows=filteredJobs();$('#cnt').textContent=`${rows.length.toLocaleString()} of ${D.jobs.size.toLocaleString()} jobs`;
+    pagedTable($('#tbl'),{rows,state:jobsState,onRow:j=>go('job-'+hashCode(j.code)),cols:[
+      {k:'code',t:'Job',v:j=>j.code,sv:j=>parseFloat(j.code)||0,n:1},{k:'cname',t:'Client',v:j=>j.cname||'',h:j=>`<b>${esc(j.cname)}</b><br><span class="muted small">${esc(addr(j))}</span>`},
+      {k:'type',t:'Job Type',v:j=>j.type||''},{k:'start',t:'Start',v:j=>fmtDT(j.start),sv:j=>j.start||''},{k:'fw',t:'Fieldworker',v:j=>j.fw||'Unassigned'},
+      {k:'status',t:'Status',v:j=>j.status||'',h:j=>pill(j.status)+(j.inv?' <span class="pill st-done">Invoiced</span>':'')},{k:'tot',t:'Total',v:j=>jobTotal(j)?money(jobTotal(j)):'',sv:j=>jobTotal(j),n:1}]});};
+  const bind=(id,k,ev='onchange')=>{$('#'+id)[ev]=e=>{jobsState[k]=e.target.value;jobsState.page=0;draw();};};
+  $('#q').oninput=debounce(e=>{jobsState.q=$('#q').value;jobsState.page=0;draw();},200);
+  ['show','status','type','fw','from','to'].forEach(k=>bind(k,k));
+  $('#clr').onclick=()=>{Object.assign(jobsState,{q:'',status:'',type:'',fw:'',from:'',to:'',show:'all',page:0});route(false);};
+  $('#nj').onclick=()=>jobForm(null);$('#exp').onclick=()=>exportJobsCSV(filteredJobs());
+  draw();
+}};
+function filteredJobs(){
+  const s=jobsState;const q=s.q.trim().toLowerCase();
+  return [...D.jobs.values()].filter(j=>{
+    if(s.show==='active'&&FINAL.has(j.status))return false;
+    if(s.show==='toinv'&&!(j.status==='Finished'&&!j.inv))return false;
+    if(s.show==='inv'&&!j.inv)return false;
+    if(s.status&&j.status!==s.status)return false;if(s.type&&j.type!==s.type)return false;
+    if(s.fw&&(s.fw==='__none'?j.fw:j.fw!==s.fw))return false;
+    const d=(j.start||'').slice(0,10);if(s.from&&d<s.from)return false;if(s.to&&d>s.to)return false;
+    if(q&&!`${j.code} ${j.cname||''} ${j.s1||''} ${j.city||''} ${j.si||''} ${j.cn||''} ${j.desc||''} ${j.phone||''}`.toLowerCase().includes(q))return false;
+    return true;});
+}
+
+/* ===== Job detail ===== */
+VIEWS.job={nav:'jobs',render(main,arg){
+  const code=unhash(arg);const j=D.jobs.get(code);
+  if(!j){main.innerHTML=`<div class="empty">Job ${esc(code)} not found. <a href="#jobs">Back to jobs</a></div>`;return;}
+  const c=D.clients.get(String(j.client));
+  const kv=(k,v)=>v!=null&&v!==''?`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`:'';
+  const tot=jobTotal(j),cost=jobCost(j);
+  const next=nextActions(j);
+  main.innerHTML=`<div class="head"><div><p class="small"><a href="#jobs">Jobs</a>${c?` · <a href="#client-${esc(c.code)}">${esc(c.name)}</a>`:''}</p>
+   <h1>Job ${esc(j.code)} · ${esc(j.type||'')}</h1><p>${pill(j.status)} ${j.inv?'<span class="pill st-done">Invoiced '+esc(fmtD(j.invDate))+'</span>':''} ${j.prio?'<span class="pill st-bad">High priority</span>':''}</p></div>
+   <div class="acts">${next.map((a,i)=>`<button class="btn ${i?'':'pri'}" data-a="${esc(a.k)}">${esc(a.t)}</button>`).join('')}
+    <button class="btn" data-a="edit">Edit Job</button><button class="btn" data-a="more">More…</button></div></div>
+  <div class="grid g3" style="margin-bottom:16px">
+   <div class="panel"><div class="sec">Client &amp; Location</div><dl class="kv">${kv('Client',j.cname)}${kv('Site',j.site)}${kv('Address',addr(j))}${kv('Contact',j.contact)}${kv('Phone',j.phone)}${kv('Mobile',j.mobile)}${kv('Email',j.email)}</dl>
+    <p class="small"><a href="${esc(mapUrl(j))}" target="_blank" rel="noopener">Open in Maps</a>${j.phone||j.mobile?` · Call <a href="tel:${esc((j.mobile||j.phone).replace(/[^\d+]/g,''))}">${esc(j.mobile||j.phone)}</a>`:''}</p></div>
+   <div class="panel"><div class="sec">Schedule</div><dl class="kv">${kv('Fieldworker',j.fw||'Unassigned')}${kv('Start',fmtDT(j.start))}${kv('Finish',fmtDT(j.finish))}${kv('Actual start',fmtDT(j.astart))}${kv('Actual finish',fmtDT(j.afin))}${kv('Created',fmtDT(j.created))}${j.followOf?`<dt>Follow-up of</dt><dd><a href="#job-${esc(hashCode(j.followOf))}">Job ${esc(j.followOf)}</a></dd>`:''}</dl></div>
+   <div class="panel"><div class="sec">Job Custom Fields</div><dl class="kv">${kv('OK without call/appt',j.okNoAppt)}${kv('Text or called',j.contacted)}${kv('Not reached / msg left',fmtDT(j.notReached))}${kv('Looked at',j.lookedAt)}${kv('Proposal sent',j.propSent)}${kv('Square footage',j.sqft?j.sqft.toLocaleString()+' sq ft':null)}${kv('Additional details',j.add)}</dl>${[j.okNoAppt,j.contacted,j.notReached,j.lookedAt,j.propSent,j.sqft,j.add].some(Boolean)?'':'<p class="muted small">None recorded. Use Edit Job to fill them in.</p>'}</div></div>
+  <div class="grid g2" style="margin-bottom:16px">
+   <div class="panel"><div class="sec">Job Details</div><dl class="kv">${kv('Job type',j.type)}${kv('Description',j.desc)}${kv('Special instructions',j.si)}${kv('Notes',j.notes)}</dl>
+    <label style="display:block;margin-top:10px"><b>Completion notes</b><textarea id="cn">${esc(j.cn)}</textarea></label><p><button class="btn sm" id="savecn">Save notes</button></p></div>
+   <div class="panel"><div class="sec">Items &amp; Pricing</div><div id="items"></div></div></div>
+  <div class="grid g2">
+   <div class="panel"><div class="sec">Photos, signatures &amp; files</div><div id="files"><p class="muted small">Loading…</p></div></div>
+   <div class="panel"><div class="sec">Status history</div>${(j.hist||[]).length?`<div class="tw"><table><tbody>${[...j.hist].reverse().map(h=>`<tr><td class="nowrap">${esc(fmtDT(h.at))}</td><td>${pill(h.s)}</td><td class="muted small">${h.from?'from '+esc(h.from):''}${h.note?' · '+esc(h.note):''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Status changes made in this system are listed here. Jobs imported from Verizon Connect Work keep only their final status.</p>'}</div></div>`;
+  $('#savecn').onclick=async()=>{const r=D.jobs.get(code);r.cn=$('#cn').value.trim()||undefined;await saveRecord('jobs',r);toast('Notes saved');};
+  $$('[data-a]',main).forEach(b=>b.onclick=()=>jobAction(code,b.dataset.a,b));
+  itemsEditor($('#items'),code);
+  filesPanel($('#files'),code);
+}};
+function nextActions(j){
+  const s=j.status;const a=[];
+  if(['Not Dispatched','Assigned','Ready for Scheduling','Waiting for Response','SPRING QUOTE'].includes(s))a.push({k:'dispatch',t:'Dispatch'});
+  if(['Dispatched','Accepted'].includes(s))a.push({k:'start',t:'Start Job'});
+  if(['Dispatched','Accepted','Work In Progress','In Progress'].includes(s))a.push({k:'finish',t:'Finish Job'});
+  if(!j.inv&&['Finished','Work In Progress','In Progress','Accepted','Dispatched'].includes(s)&&(j.items||[]).length)a.push({k:'invoice',t:'Create Invoice'});
+  if(j.inv)a.push({k:'invpdf',t:'Invoice PDF'});
+  return a;
+}
+async function jobAction(code,a,btn){
+  const j=JSON.parse(JSON.stringify(D.jobs.get(code)));
+  if(a==='edit')return jobForm(D.jobs.get(code));
+  if(a==='dispatch'){if(!j.fw){toast('Assign a fieldworker first (Edit Job)');return jobForm(D.jobs.get(code));}setStatus(j,'Dispatched');await saveRecord('jobs',j);toast('Dispatched to '+j.fw);alertFieldworker(j);return;}
+  if(a==='start'){setStatus(j,'Work In Progress');j.astart=j.astart||nowTS();await saveRecord('jobs',j);toast('Job started');return;}
+  if(a==='finish'){setStatus(j,'Finished');j.afin=nowTS();await saveRecord('jobs',j);toast('Job finished');return;}
+  if(a==='invoice'){if(!(j.items||[]).length){toast('Add at least one item first');return;}
+    if(!await confirmBox('Create invoice',`Invoice ${j.cname} for ${money(jobTotal(j))}? The job will be marked Completed.`,'Create Invoice'))return;
+    j.inv=true;j.invDate=nowTS();setStatus(j,'Completed');await saveRecord('jobs',j);toast('Invoice created');pdfDoc(D.jobs.get(code),'invoice');return;}
+  if(a==='invpdf')return pdfDoc(j,'invoice');
+  if(a==='more'){
+    const m=openModal(`<div class="mh"><h2>Job ${esc(code)}</h2><button class="x" data-close aria-label="Close">×</button></div><div class="mb grid" style="gap:8px">
+      <button class="btn" data-m="proposal">Proposal PDF</button><button class="btn" data-m="follow">Create follow-up job (2ND CALL)</button><button class="btn" data-m="dup">Duplicate job</button>
+      <button class="btn" data-m="alert">Send details to fieldworker</button><button class="btn" data-m="email">Send details to client</button>
+      <label class="f"><span>Set status</span><select id="ss">${opts(withCurrent(cfg().statuses.map(s=>s.n),j.status),j.status)}</select></label>
+      ${j.inv?'<button class="btn" data-m="uninv">Undo invoice</button>':''}<button class="btn bad" data-m="del">Delete job</button></div>`,{size:'sm'});
+    $('#ss',m).onchange=async e=>{setStatus(j,e.target.value,'set by hand');await saveRecord('jobs',j);m.close();toast('Status set to '+e.target.value);};
+    $$('[data-m]',m).forEach(b=>b.onclick=async()=>{const k=b.dataset.m;m.close();
+      if(k==='proposal'){pdfDoc(j,'proposal');if(j.propSent!=='Yes'){j.propSent='Yes';await saveRecord('jobs',j);}}
+      if(k==='follow'){const c=D.clients.get(String(j.client));jobForm(null,{client:c,type:cfg().jobTypes.some(t=>t.n==='2ND CALL')?'2ND CALL':'Follow-up',fw:j.fw,date:addDays(todayStr(),1),follow:j});}
+      if(k==='dup'){const c=D.clients.get(String(j.client));const n={...JSON.parse(JSON.stringify(j))};delete n.code;jobForm(null,{client:c,type:j.type,fw:j.fw});}
+      if(k==='alert')alertFieldworker(j);if(k==='email')emailClient(j);
+      if(k==='uninv'){j.inv=false;delete j.invDate;setStatus(j,'Finished','invoice undone');await saveRecord('jobs',j);toast('Invoice removed');}
+      if(k==='del'){if(await confirmBox('Delete job',`Delete job ${code} for ${j.cname}? It disappears from lists and reports.`,'Delete',true)){j.deleted=true;setStatus(j,'Cancelled','deleted');await saveRecord('jobs',j);toast('Job deleted');go('jobs');}}
+    });
+  }
+}
+function itemsEditor(host,code){
+  const j=D.jobs.get(code);let items=JSON.parse(JSON.stringify(j.items||[]));
+  const price=cfg().items;
+  const draw=()=>{const tot=items.reduce((s,i)=>s+(+i.p||0)*(i.q==null?1:+i.q),0),cost=items.reduce((s,i)=>s+(+i.c||0)*(i.q==null?1:+i.q),0);
+    host.innerHTML=`<datalist id="itl">${price.map(p=>`<option value="${esc(p.n)}">`).join('')}</datalist>
+    <div class="tw items"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Cost</th><th></th></tr></thead><tbody>
+    ${items.map((i,k)=>`<tr><td><input list="itl" data-k="${k}" data-f="n" value="${esc(i.n)}"></td><td><input data-k="${k}" data-f="q" inputmode="decimal" value="${esc(i.q??1)}" style="width:70px"></td><td><input data-k="${k}" data-f="p" inputmode="decimal" value="${esc(i.p??'')}" style="width:100px"></td><td><input data-k="${k}" data-f="c" inputmode="decimal" value="${esc(i.c??'')}" style="width:100px" placeholder="optional"></td><td><button class="btn sm" data-del="${k}" aria-label="Remove item">✕</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No items yet.</td></tr>'}
+    </tbody><tfoot><tr><td><b>Total</b></td><td></td><td class="n"><b>${money(tot)}</b></td><td class="n">${cost?money(cost):''}</td><td></td></tr></tfoot></table></div>
+    <p class="small muted">${cost&&cost!==tot?`Margin ${money(tot-cost)} (${Math.round((tot-cost)/tot*100)}%)`:'Enter the real job cost to track margin.'}</p>
+    <div class="acts"><button class="btn sm" id="add">+ Add item</button><button class="btn sm pri" id="save" ${j.inv?'title="Invoice already created"':''}>Save items</button></div>`;
+    $$('input[data-k]',host).forEach(inp=>inp.oninput=()=>{const i=items[+inp.dataset.k];const f=inp.dataset.f;i[f]=f==='n'?inp.value:num(inp.value);
+      if(f==='n'&&i.p==null){const p=price.find(x=>x.n.toUpperCase()===inp.value.toUpperCase());if(p&&p.p!=null){i.p=p.p;draw();}}});
+    $$('[data-del]',host).forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);draw();});
+    $('#add',host).onclick=()=>{items.push({n:'',q:1,p:null});draw();$$('input[data-f=n]',host).pop().focus();};
+    $('#save',host).onclick=async()=>{const r=D.jobs.get(code);r.items=items.filter(i=>i.n).map(i=>({n:i.n,q:i.q??1,p:i.p??0,c:i.c??undefined}));await saveRecord('jobs',r);toast('Items saved');};
+  };draw();
+}
+
+/* ===== Scheduler: week board by fieldworker ===== */
+const schedState={week:null};
+function weekStart(s){const d=pdate(s);const dow=(d.getDay()+6)%7;d.setDate(d.getDate()-dow);return dstr(d);}
+VIEWS.scheduler={render(main){
+  if(!schedState.week)schedState.week=weekStart(todayStr());
+  const ws=schedState.week;const days=[...Array(7)].map((_,i)=>addDays(ws,i));const we=days[6];
+  const rows=[...activeFW(),'Unassigned'];
+  const jobs=[...D.jobs.values()].filter(j=>{const d=(j.start||'').slice(0,10);return d>=ws&&d<=we&&j.status!=='Cancelled';});
+  const cell=(fw,d)=>jobs.filter(j=>(j.fw||'Unassigned')===fw&&j.start.startsWith(d)).sort((a,b)=>a.start.localeCompare(b.start));
+  const extra=[...new Set(jobs.map(j=>j.fw||'Unassigned'))].filter(f=>!rows.includes(f));
+  const all=[...rows.slice(0,-1),...extra,'Unassigned'];
+  main.innerHTML=`<div class="head"><div><h1>Scheduler</h1><p>Week of ${esc(fmtD(ws))} · ${jobs.length} jobs · drag a job to move it</p></div>
+   <div class="acts"><button class="btn" id="prev">‹ Previous</button><button class="btn" id="tw">This week</button><button class="btn" id="next">Next ›</button><input type="date" id="pick" value="${esc(ws)}" style="width:auto" aria-label="Go to date"><button class="btn pri" id="nj">Create a Job</button></div></div>
+   <div class="tw"><div class="sch"><div class="h">Fieldworker</div>${days.map(d=>`<div class="h ${d===todayStr()?'today':''}">${DOW[pdate(d).getDay()]} ${+d.slice(8)} ${MON[+d.slice(5,7)-1]}</div>`).join('')}
+   ${all.map(fw=>`<div class="w">${esc(fw)}<div class="muted small">${jobs.filter(j=>(j.fw||'Unassigned')===fw).length} jobs</div></div>${days.map(d=>`<div class="c" data-fw="${esc(fw)}" data-d="${d}">${cell(fw,d).map(j=>`<button class="chip st-${statusKind(j.status)}" draggable="true" data-j="${esc(j.code)}"><b>${esc(fmtT(j.start))} ${esc(j.cname)}</b>${esc(j.type)}<br><span class="muted">${esc(j.city||'')} · ${esc(j.status)}</span></button>`).join('')}</div>`).join('')}`).join('')}</div></div>
+   <p class="muted small">Tap an empty spot to book a job for that person and day. On a phone, tap a job and use Edit Job to move it.</p>`;
+  $('#prev').onclick=()=>{schedState.week=addDays(ws,-7);route(false);};$('#next').onclick=()=>{schedState.week=addDays(ws,7);route(false);};
+  $('#tw').onclick=()=>{schedState.week=weekStart(todayStr());route(false);};$('#pick').onchange=e=>{if(e.target.value){schedState.week=weekStart(e.target.value);route(false);}};
+  $('#nj').onclick=()=>jobForm(null,{date:todayStr()});
+  let drag=null;
+  $$('.chip',main).forEach(ch=>{ch.ondragstart=e=>{drag=ch.dataset.j;e.dataTransfer.setData('text/plain',drag);};ch.onclick=()=>go('job-'+hashCode(ch.dataset.j));});
+  $$('.c',main).forEach(c=>{
+    c.ondragover=e=>{e.preventDefault();c.classList.add('over');};c.ondragleave=()=>c.classList.remove('over');
+    c.ondrop=async e=>{e.preventDefault();c.classList.remove('over');const code=e.dataTransfer.getData('text/plain')||drag;const j0=D.jobs.get(code);if(!j0)return;
+      const j=JSON.parse(JSON.stringify(j0));const fw=c.dataset.fw==='Unassigned'?undefined:c.dataset.fw;const d=c.dataset.d;
+      const len=j.finish&&j.start?pdate(j.finish)-pdate(j.start):0;
+      j.start=d+j.start.slice(10);if(j.finish)j.finish=addDays(d,Math.round(len/864e5))+j.finish.slice(10);
+      const changedFW=(j.fw||undefined)!==fw;j.fw=fw;
+      if(changedFW&&!fw&&!FINAL.has(j.status))setStatus(j,'Not Dispatched','unassigned on scheduler');
+      await saveRecord('jobs',j);toast(`Job ${code} moved to ${fmtD(d)}${fw?' · '+fw:''}`);
+      if(changedFW&&fw&&j.status==='Dispatched')alertFieldworker(j);};
+    c.onclick=e=>{if(e.target===c)jobForm(null,{date:c.dataset.d,fw:c.dataset.fw==='Unassigned'?undefined:c.dataset.fw});};
+  });
+}};
+
+/* ===== Field: the fieldworker's phone view ===== */
+const fieldState={tab:'today',me:null};
+function fieldMe(){if(fieldState.me)return fieldState.me;try{fieldState.me=localStorage.getItem('pp-fw')||'';}catch(e){fieldState.me='';}return fieldState.me;}
+VIEWS.field={render(main){
+  const me=fieldMe();const fws=activeFW();
+  if(!me||!fws.includes(me)){
+    main.innerHTML=`<div class="head"><div><h1>Field</h1><p>The phone screen for estimators and crews. Pick your name once; this phone remembers it.</p></div></div>
+     <div class="grid" style="max-width:460px">${fws.map(n=>`<button class="btn" data-me="${esc(n)}" style="min-height:56px;font-size:18px">${esc(n)}</button>`).join('')}</div>`;
+    $$('[data-me]',main).forEach(b=>b.onclick=()=>{fieldState.me=b.dataset.me;try{localStorage.setItem('pp-fw',fieldState.me);}catch(e){}route(false);});return;}
+  const t=todayStr();const mine=[...D.jobs.values()].filter(j=>j.fw===me&&j.status!=='Cancelled');
+  const lists={
+    new:mine.filter(j=>j.status==='Dispatched').sort((a,b)=>(a.start||'').localeCompare(b.start||'')),
+    today:mine.filter(j=>(j.start||'').startsWith(t)&&j.status!=='Rejected').sort((a,b)=>(a.start||'').localeCompare(b.start||'')),
+    upcoming:mine.filter(j=>(j.start||'').slice(0,10)>t&&!FINAL.has(j.status)).sort((a,b)=>(a.start||'').localeCompare(b.start||'')),
+    open:mine.filter(j=>(j.start||'').slice(0,10)<t&&!FINAL.has(j.status)).sort((a,b)=>(b.start||'').localeCompare(a.start||'')),
+    done:mine.filter(j=>j.status==='Finished'||j.status==='Completed').sort((a,b)=>(b.afin||b.start||'').localeCompare(a.afin||a.start||'')).slice(0,30)};
+  const names={new:'New',today:'Today',upcoming:'Upcoming',open:'Past due',done:'Recently finished'};
+  const list=lists[fieldState.tab]||lists.today;
+  main.innerHTML=`<div class="head"><div><h1>${esc(me)}</h1><p>${esc(fmtD(t))} · <a href="#field" id="sw">Not you?</a></p></div><div class="acts"><button class="btn pri" id="nj">New job here</button></div></div>
+   <div class="tabs">${Object.keys(names).map(k=>`<button data-t="${k}" class="${fieldState.tab===k?'on':''}">${names[k]}${lists[k].length?` <span class="badge" style="${k==='new'?'':'background:var(--muted)'}">${lists[k].length}</span>`:''}</button>`).join('')}</div>
+   ${list.length?list.map(j=>fieldCard(j)).join(''):`<div class="empty">No ${names[fieldState.tab].toLowerCase()} jobs.</div>`}`;
+  $('#sw').onclick=e=>{e.preventDefault();fieldState.me='';try{localStorage.removeItem('pp-fw');}catch(x){}route(false);};
+  $$('[data-t]',main).forEach(b=>b.onclick=()=>{fieldState.tab=b.dataset.t;route(false);});
+  $('#nj').onclick=()=>jobForm(null,{fw:me,date:t});
+  $$('[data-fa]',main).forEach(b=>b.onclick=()=>fieldAct(b.dataset.j,b.dataset.fa));
+}};
+function fieldCard(j){
+  const tel=(j.mobile||j.phone||'').replace(/[^\d+]/g,'');
+  const acts=[];
+  if(j.status==='Dispatched')acts.push(['accept','Accept','pri'],['reject','Reject','']);
+  if(['Dispatched','Accepted','Assigned','Not Dispatched'].includes(j.status))acts.push(['start','Start Job',j.status==='Accepted'?'pri':'']);
+  if(['Work In Progress','In Progress','Accepted','Dispatched'].includes(j.status))acts.push(['finish','Finish Job',j.status==='Work In Progress'?'pri':'']);
+  acts.push(['open','Details','']);
+  return `<div class="fcard"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>${esc(fmtT(j.start))} · ${esc(j.cname)}</h3>${pill(j.status)}</div>
+   <p style="margin:4px 0"><b>${esc(j.type)}</b> · Job ${esc(j.code)}${j.prio?' · <b style="color:var(--bad)">High priority</b>':''}</p>
+   <p style="margin:4px 0"><a href="${esc(mapUrl(j))}" target="_blank" rel="noopener">${esc(addr(j))}</a></p>
+   ${tel?`<p style="margin:4px 0">Call <a href="tel:${esc(tel)}">${esc(j.mobile||j.phone)}</a></p>`:''}
+   ${j.si?`<p style="margin:4px 0;white-space:pre-wrap" class="small"><b>Instructions:</b> ${esc(j.si)}</p>`:''}${j.desc?`<p style="margin:4px 0;white-space:pre-wrap" class="small">${esc(j.desc)}</p>`:''}
+   ${j.okNoAppt?`<p class="small muted" style="margin:4px 0">OK to go out without call/appointment: ${esc(j.okNoAppt)}</p>`:''}
+   <div class="row">${acts.map(([k,t,c])=>`<button class="btn ${c}" data-fa="${k}" data-j="${esc(j.code)}">${t}</button>`).join('')}</div></div>`;
+}
+async function fieldAct(code,a){
+  const j=JSON.parse(JSON.stringify(D.jobs.get(code)));
+  if(a==='open')return go('job-'+hashCode(code));
+  if(a==='accept'){setStatus(j,'Accepted');await saveRecord('jobs',j);toast('Accepted');return;}
+  if(a==='reject'){if(!await confirmBox('Reject job',`Send job ${code} back to the office?`,'Reject',true))return;setStatus(j,'Rejected');await saveRecord('jobs',j);toast('Rejected');return;}
+  if(a==='start'){setStatus(j,'Work In Progress');j.astart=nowTS();await saveRecord('jobs',j);toast('Started '+fmtT(j.astart));return;}
+  if(a==='finish')return finishSheet(code);
+}
+function finishSheet(code){
+  const j=JSON.parse(JSON.stringify(D.jobs.get(code)));
+  const yn=(n,v)=>`<select name="${n}">${opts(['Yes','No'],v,'—')}</select>`;
+  const m=openModal(`<form id="ff"><div class="mh"><h2>Finish job ${esc(code)}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="mb">
+   <label class="f"><span>Driveway / Job has been looked at?</span>${yn('lookedAt',j.lookedAt||'Yes')}</label>
+   <label class="f"><span>Text or Called Customer?</span>${yn('contacted',j.contacted)}</label>
+   <label class="f"><span>Proposal Sent?</span>${yn('propSent',j.propSent)}</label>
+   <label class="f"><span>Square footage measured</span><input name="sqft" inputmode="numeric" value="${esc(j.sqft??'')}"></label>
+   <label class="f"><span>Quoted price (adds an item)</span><input name="price" inputmode="decimal" placeholder="optional"></label>
+   <label class="f"><span>Item name</span><input name="iname" list="itl2" value="${esc((j.type||'').match(/seal/i)?'SEAL COAT':(j.type||'').match(/crack/i)?'HOT CRACK FILL':'Resurface')}"><datalist id="itl2">${cfg().items.map(i=>`<option value="${esc(i.n)}">`).join('')}</datalist></label>
+   <label class="f top"><span>Completion notes</span><textarea name="cn">${esc(j.cn)}</textarea></label>
+   <div id="fup"></div></div>
+   <div class="mf"><span></span><div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">Finish Job</button></div></div></form>`);
+  filesPanel($('#fup',m),code,true);
+  $('#ff',m).onsubmit=async e=>{e.preventDefault();const f=e.target;
+    j.lookedAt=f.lookedAt.value||undefined;j.contacted=f.contacted.value||undefined;j.propSent=f.propSent.value||undefined;j.sqft=num(f.sqft.value)??j.sqft;j.cn=f.cn.value.trim()||undefined;
+    const p=num(f.price.value);if(p!=null)(j.items=j.items||[]).push({n:f.iname.value.trim()||'Work',q:1,p});
+    if(j.sqft){const c=D.clients.get(String(j.client));if(c&&!c.sqft){const c2=JSON.parse(JSON.stringify(c));c2.sqft=j.sqft;saveRecord('clients',c2).catch(()=>{});}}
+    setStatus(j,'Finished');j.afin=nowTS();if(!j.astart)j.astart=j.afin;
+    await saveRecord('jobs',j);m.close();toast('Job finished');};
+}
+
+/* ===== files on a job (photos, signatures, PDFs) ===== */
+async function jobFiles(code){try{const d=await Store.get('files',hashCode(code));return d&&d.list||[];}catch(e){return [];}}
+async function addJobFiles(code,entries){
+  const id=hashCode(code);const cur=await jobFiles(code);const seen=new Set(cur.map(x=>x.id));
+  const list=[...cur,...entries.filter(x=>!seen.has(x.id))];
+  await Store.set('files',id,{job:String(code),list});return list;
+}
+const UPLOAD_TYPES={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm',csv:'text/csv',txt:'text/plain',json:'application/json',svg:'image/svg+xml'};
+function extOf(n){return (n.split('.').pop()||'').toLowerCase();}
+async function heicToJpeg(blob){
+  if(!window.heic2any){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';s.onload=res;s.onerror=rej;document.head.append(s);});}
+  const out=await window.heic2any({blob,toType:'image/jpeg',quality:0.85});return Array.isArray(out)?out[0]:out;
+}
+async function uploadOne(file,name){
+  if(!Store.assets)throw {code:'not_granted',message:'Uploading needs Editor access on this page'};
+  let ext=extOf(name||file.name||'');let blob=file;let outName=name||file.name;
+  if(ext==='heic'||ext==='heif'){blob=await heicToJpeg(file);ext='jpg';outName=outName.replace(/\.hei[cf]$/i,'.jpg');}
+  const type=UPLOAD_TYPES[ext];if(!type)throw {code:'unsupported_type',message:'.'+ext+' files are not supported'};
+  let r;
+  try{r=await Store.assets.upload(blob,{type});}
+  catch(e){if(e&&(e.code==='store_unavailable'||e.code==='rate_limited')){await sleep(e.code==='rate_limited'?4000:1200);r=await Store.assets.upload(blob,{type});}else throw e;}
+  return {id:r.id,name:outName,type,size:r.sizeBytes,at:nowTS(),by:Store.uid||null};
+}
+function fileLink(f,u){const url=u||'/_blob/'+f.id;const img=/^image\//.test(f.type);
+  return `<a href="${esc(url)}" target="_blank" rel="noopener" title="${esc(f.name)}">${img?`<img src="${esc(url)}" alt="${esc(f.name)}" loading="lazy">`:`<span>${esc(f.type==='application/pdf'?'PDF':'File')}<br>${esc(f.name.slice(0,40))}</span>`}</a>`;}
+async function filesPanel(host,code,compact){
+  const draw=async list=>{const su=await signedUrls(list.map(f=>f.id));host.innerHTML=`${list.length?`<div class="thumbs">${list.map(f=>fileLink(f,su[f.id])).join('')}</div>`:compact?'':'<p class="muted small">No files yet.</p>'}
+   ${Store.assets?`<p style="margin-top:10px"><label class="btn sm">+ Add photos or files<input type="file" multiple accept="image/*,.heic,.pdf,video/mp4" hidden id="fu-${esc(hashCode(code))}"></label> <span class="small muted" id="fs"></span></p>`:(Store.mode==='shared'?'<p class="small muted">Ask the page owner for Editor access to upload files.</p>':'<p class="small muted">File uploads work on the claude.ai link.</p>')}`;
+   const inp=host.querySelector('input[type=file]');
+   if(inp)inp.onchange=async()=>{const files=[...inp.files];const out=[];const st=host.querySelector('#fs');
+     for(const [i,f] of files.entries()){st.textContent=`Uploading ${i+1} of ${files.length}…`;try{out.push(await uploadOne(f));}catch(e){toast(`${f.name}: ${e.message||e.code}`);}}
+     if(out.length){const l=await addJobFiles(code,out);draw(l);toast(`${out.length} file${out.length>1?'s':''} added`);}else st.textContent='';};};
+  draw(await jobFiles(code));
+}
+
+/* ===== PDFs: proposal and invoice ===== */
+async function loadJsPDF(){if(window.jspdf)return window.jspdf.jsPDF;await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=res;s.onerror=rej;document.head.append(s);});return window.jspdf.jsPDF;}
+async function pdfDoc(j,kind){
+  let jsPDF;try{jsPDF=await loadJsPDF();}catch(e){toast('Could not load the PDF tool');return;}
+  const C=cfg().company;const doc=new jsPDF({unit:'pt',format:'letter'});const W=612;let y=56;
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(C.name||'Phillips Paving',48,y);
+  doc.setFontSize(20);doc.text(kind==='invoice'?'INVOICE':'PROPOSAL',W-48,y,{align:'right'});
+  doc.setFont('helvetica','normal');doc.setFontSize(10);y+=16;
+  [C.address,C.phone,C.email].filter(Boolean).forEach(l=>{doc.text(String(l),48,y);y+=13;});
+  let ry=72;[[kind==='invoice'?'Invoice #':'Proposal #',String(j.code)],['Date',fmtD(kind==='invoice'?(j.invDate||nowTS()):nowTS())],['Terms',(D.clients.get(String(j.client))||{}).acct||'Due Upon Receipt']].forEach(([a,b])=>{doc.text(a,W-200,ry);doc.text(b,W-48,ry,{align:'right'});ry+=13;});
+  y=Math.max(y,ry)+18;doc.setFont('helvetica','bold');doc.text(kind==='invoice'?'Bill to':'Prepared for',48,y);doc.setFont('helvetica','normal');y+=14;
+  [j.cname,j.s1,j.s2,[j.city,j.state,j.zip].filter(Boolean).join(' '),j.email,j.phone].filter(Boolean).forEach(l=>{doc.text(String(l),48,y);y+=13;});
+  y+=12;doc.setFont('helvetica','bold');doc.text('Work',48,y);doc.text('Qty',W-200,y,{align:'right'});doc.text('Price',W-120,y,{align:'right'});doc.text('Amount',W-48,y,{align:'right'});
+  y+=6;doc.line(48,y,W-48,y);y+=16;doc.setFont('helvetica','normal');
+  const items=(j.items||[]).length?j.items:[{n:j.type||'Work',q:1,p:0}];
+  for(const it of items){const q=it.q==null?1:+it.q;const lines=doc.splitTextToSize(String(it.n||''),300);doc.text(lines,48,y);doc.text(String(q),W-200,y,{align:'right'});doc.text(money(+it.p||0),W-120,y,{align:'right'});doc.text(money((+it.p||0)*q),W-48,y,{align:'right'});y+=14*lines.length+4;}
+  y+=4;doc.line(W-250,y,W-48,y);y+=16;doc.setFont('helvetica','bold');doc.text('Total',W-120,y,{align:'right'});doc.text(money(jobTotal(j)),W-48,y,{align:'right'});doc.setFont('helvetica','normal');
+  y+=28;const body=[j.desc,j.sqft?`Area: ${j.sqft.toLocaleString()} sq ft`:null,kind==='invoice'?C.invoiceNote:'This proposal is valid for 30 days. Sign below to accept.'].filter(Boolean).join('\n\n');
+  doc.text(doc.splitTextToSize(body,W-96),48,y);
+  if(kind==='proposal'){y+=90;doc.line(48,y,280,y);doc.line(330,y,W-48,y);doc.setFontSize(9);doc.text('Customer signature',48,y+12);doc.text('Date',330,y+12);}
+  const name=`${kind==='invoice'?'Invoice':'Proposal'} ${j.code} ${String(j.cname||'').replace(/[^\w ]+/g,'').trim()}.pdf`;
+  await saveFile(name,doc.output('blob'));
+}
+
+/* ===== Reports ===== */
+const repState={year:null};
+VIEWS.reports={render(main,arg){
+  const tab=arg||'revenue';const jobs=[...D.jobs.values()];
+  const years=[...new Set(jobs.map(j=>(j.created||j.start||'').slice(0,4)).filter(Boolean))].sort().reverse();
+  if(!repState.year)repState.year=todayStr().slice(0,4);
+  const Y=repState.year;const inY=(ts)=>Y==='all'||(ts||'').startsWith(Y);
+  const tabs={revenue:'Revenue by month',types:'Job types',fieldworkers:'Fieldworkers',followup:'Follow-ups',status:'Status history'};
+  let body='',csv=null;
+  if(tab==='revenue'){
+    const byM=new Map();for(const j of jobs){if(!j.inv)continue;const k=(j.invDate||j.created||'');if(!inY(k))continue;const m=Y==='all'?k.slice(0,4):k.slice(0,7);const r=byM.get(m)||{n:0,v:0};r.n++;r.v+=jobTotal(j);byM.set(m,r);}
+    const keys=Y==='all'?[...byM.keys()].sort():[...Array(12)].map((_,i)=>`${Y}-${pad(i+1)}`);const mx=Math.max(1,...keys.map(k=>(byM.get(k)||{v:0}).v));
+    const lab=k=>Y==='all'?k:MON[+k.slice(5)-1];const tot=keys.reduce((s,k)=>s+((byM.get(k)||{}).v||0),0);
+    body=`<div class="panel" style="margin-bottom:16px"><h2>${moneyK(tot)} invoiced ${Y==='all'?'in all years':'in '+Y}</h2><div class="bars">${keys.map(k=>{const r=byM.get(k)||{v:0};return `<div class="b"><em>${r.v?moneyK(r.v):''}</em><i style="height:${(r.v/mx*100).toFixed(1)}%"></i><span>${esc(lab(k))}</span></div>`;}).join('')}</div></div>
+     <div class="tw"><table><thead><tr><th>${Y==='all'?'Year':'Month'}</th><th class="n">Invoiced jobs</th><th class="n">Revenue</th><th class="n">Average job</th></tr></thead><tbody>${keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return `<tr><td>${esc(Y==='all'?k:MON[+k.slice(5)-1]+' '+Y)}</td><td class="n">${r.n}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${r.n?money(Math.round(r.v/r.n)):''}</td></tr>`;}).join('')}</tbody></table></div>`;
+    csv=[[Y==='all'?'Year':'Month','Invoiced jobs','Revenue'],...keys.map(k=>{const r=byM.get(k)||{n:0,v:0};return [k,r.n,r.v.toFixed(2)];})];
+  }
+  if(tab==='types'||tab==='fieldworkers'){
+    const g=new Map();for(const j of jobs){if(!inY(j.created||j.start))continue;const k=(tab==='types'?j.type:j.fw)||'(none)';const r=g.get(k)||{n:0,fin:0,done:0,rej:0,inv:0,v:0,lead:[]};r.n++;if(j.status==='Finished')r.fin++;if(j.status==='Completed')r.done++;if(j.status==='Rejected'||j.status==='Cancelled')r.rej++;if(j.inv){r.inv++;r.v+=jobTotal(j);}
+      if(j.created&&j.start){const d=(pdate(j.start)-pdate(j.created))/864e5;if(d>=0&&d<120)r.lead.push(d);}g.set(k,r);}
+    const rows=[...g.entries()].sort((a,b)=>b[1].n-a[1].n);const med=a=>{if(!a.length)return '';const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
+    body=`<div class="tw"><table class="stack"><thead><tr><th>${tab==='types'?'Job type':'Fieldworker'}</th><th class="n">Jobs</th><th class="n">Finished</th><th class="n">Completed</th><th class="n">Rejected / cancelled</th><th class="n">Invoiced</th><th class="n">Revenue</th><th class="n">Median days call → visit</th></tr></thead><tbody>
+     ${rows.map(([k,r])=>`<tr><td><b>${esc(k)}</b></td><td class="n">${r.n}</td><td class="n">${r.fin}</td><td class="n">${r.done}</td><td class="n">${r.rej}</td><td class="n">${r.inv}</td><td class="n">${money(Math.round(r.v))}</td><td class="n">${med(r.lead)}</td></tr>`).join('')}</tbody></table></div>`;
+    csv=[[tab==='types'?'Job type':'Fieldworker','Jobs','Finished','Completed','Rejected/cancelled','Invoiced','Revenue','Median days'],...rows.map(([k,r])=>[k,r.n,r.fin,r.done,r.rej,r.inv,r.v.toFixed(2),med(r.lead)])];
+  }
+  if(tab==='followup'){
+    const list=followUps(7);
+    body=`<p class="muted">Clients whose latest job is a finished estimate visit from the last 120 days, 7 or more days old, with no invoice and no newer job.</p><div id="tbl"></div>`;
+    csv=[['Job','Client','Phone','Job type','Fieldworker','Visit','Proposal sent','Notes'],...list.map(j=>[j.code,j.cname,j.phone||j.mobile||'',j.type,j.fw||'',(j.afin||j.start||'').slice(0,10),j.propSent||'',j.cn||''])];
+    setTimeout(()=>pagedTable($('#tbl'),{rows:list,state:{},onRow:j=>go('job-'+hashCode(j.code)),empty:'Nothing to follow up.',cols:[
+      {k:'cname',t:'Client',v:j=>j.cname},{k:'phone',t:'Phone',v:j=>j.phone||j.mobile||''},{k:'type',t:'Job type',v:j=>j.type},{k:'fw',t:'Fieldworker',v:j=>j.fw||''},
+      {k:'d',t:'Visit',v:j=>fmtD(j.afin||j.start),sv:j=>j.afin||j.start||''},{k:'ps',t:'Proposal sent',v:j=>j.propSent||''},{k:'cn',t:'Notes',v:j=>(j.cn||'').slice(0,120)}]}),0);
+  }
+  if(tab==='status'){
+    const counts=new Map();const ev=[];
+    for(const j of jobs){if(inY(j.created||j.start))counts.set(j.status,(counts.get(j.status)||0)+1);for(const h of j.hist||[])if(inY(h.at))ev.push({...h,code:j.code,cname:j.cname});}
+    ev.sort((a,b)=>b.at.localeCompare(a.at));
+    body=`<div class="grid g2"><div class="panel"><h2>Jobs by status</h2><div class="hb" style="margin-top:10px">${[...counts.entries()].sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<span>${pill(s)}</span><i style="width:${(n/Math.max(...counts.values())*100).toFixed(1)}%"></i><b>${n}</b>`).join('')}</div></div>
+     <div class="panel"><h2>Recent status changes</h2>${ev.length?`<div class="tw" style="margin-top:8px"><table><tbody>${ev.slice(0,150).map(h=>`<tr class="click" data-j="${esc(h.code)}"><td class="nowrap">${esc(fmtDT(h.at))}</td><td>${esc(h.cname)}<br><span class="muted small">Job ${esc(h.code)}</span></td><td>${pill(h.s)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Status changes made in this system appear here.</p>'}</div></div>`;
+    csv=[['When','Job','Client','From','To','Note'],...ev.map(h=>[h.at,h.code,h.cname,h.from||'',h.s,h.note||''])];
+  }
+  main.innerHTML=`<div class="head"><div><h1>Reports</h1><p>${esc(tabs[tab]||'')}</p></div><div class="acts"><select id="yr" style="width:auto">${opts([{v:'all',t:'All years'},...years],Y)}</select>${csv?'<button class="btn" id="exp">Export CSV</button>':''}</div></div>
+   <div class="tabs">${Object.entries(tabs).map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${esc(t)}</button>`).join('')}</div>${body}`;
+  $$('[data-t]',main).forEach(b=>b.onclick=()=>go('reports-'+b.dataset.t));
+  $('#yr').onchange=e=>{repState.year=e.target.value;route(false);};
+  $$('[data-j]',main).forEach(r=>r.onclick=()=>go('job-'+hashCode(r.dataset.j)));
+  if(csv)$('#exp').onclick=()=>saveFile(`Report ${tabs[tab]} ${Y}.csv`,toCSV(csv));
+}};
+
+/* ===== exports and backups ===== */
+const CLIENT_COLS=[['Client Code','code'],['Client Name','name'],['Customer Type','ctype'],['Street 1','s1'],['Street 2','s2'],['City','city'],['State','state'],['ZIP','zip'],['Phone','phone'],['Mobile','mobile'],['Fax','fax'],['Email','email'],['Account Type','acct'],['Contact Method','comm'],['Heard About Us','ref'],['Notes','notes'],['Square Footage','sqft'],['Seal Price','seal'],['Crackfill Price','cf'],['Installation Date','inst'],['Created','created'],['Updated','updated']];
+const JOB_COLS=[['Job Code','code'],['Client Code','client'],['Client Name','cname'],['Site','site'],['Street 1','s1'],['Street 2','s2'],['City','city'],['State','state'],['ZIP','zip'],['Job Type','type'],['Status','status'],['Fieldworker','fw'],['Start','start'],['Finish','finish'],['Actual Start','astart'],['Actual Finish','afin'],['Created','created'],['Invoiced','inv'],['Invoice Date','invDate'],['Phone','phone'],['Mobile','mobile'],['Email','email'],['Description','desc'],['Special Instructions','si'],['Completion Notes','cn'],['Notes','notes'],['Additional Details','add'],['OK Without Appointment','okNoAppt'],['Text or Called','contacted'],['Not Reached','notReached'],['Looked At','lookedAt'],['Proposal Sent','propSent'],['Square Footage','sqft']];
+function exportClientsCSV(){const rows=[...D.clients.values()];saveFile(`Clients ${todayStr()}.csv`,toCSV([[...CLIENT_COLS.map(c=>c[0]),'Contacts'],...rows.map(c=>[...CLIENT_COLS.map(([,k])=>c[k]??''),(c.contacts||[]).map(x=>[x.f,x.l,x.p,x.m,x.e].filter(Boolean).join(' ')).join(' | ')])]));}
+function exportJobsCSV(rows){rows=rows||[...D.jobs.values()];saveFile(`Jobs ${todayStr()}.csv`,toCSV([[...JOB_COLS.map(c=>c[0]),'Items','Total'],...rows.map(j=>[...JOB_COLS.map(([,k])=>j[k]??''),(j.items||[]).map(i=>`${i.n} x${i.q??1} @ ${i.p}`).join(' | '),jobTotal(j).toFixed(2)])]));}
+async function fullBackup(){
+  toast('Preparing backup…');
+  let files=[];try{files=await Store.list('files');}catch(e){}
+  const data={app:'phillips-paving-jobs',version:1,exportedAt:nowTS(),settings:cfg(),clients:[...D.clients.values()],jobs:[...D.jobs.values()],files};
+  const ok=await saveFile(`Phillips Paving backup ${todayStr()}.json`,new Blob([JSON.stringify(data)],{type:'application/json'}));
+  if(ok){D.meta.lastBackup=todayStr();try{await Store.set('config','meta',{...D.meta});}catch(e){}}
+}
+
+/* ===== Import: Verizon exports, cleaned files, backups, attachments ===== */
+const H=h=>String(h||'').toLowerCase().replace(/[*?]/g,'').replace(/\s*\/\s*/g,'/').replace(/[_\s]+/g,' ').trim();
+function parseAnyDate(s){
+  s=String(s??'').trim();if(!s)return null;let m;
+  if(m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2}))?/))return `${m[1]}-${m[2]}-${m[3]}T${pad(m[4]||0)}:${m[5]||'00'}`;
+  const ap=(h,a)=>{h=+h;if(a){a=a.toUpperCase();if(a==='PM'&&h<12)h+=12;if(a==='AM'&&h===12)h=0;}return pad(h);};
+  if(m=s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?)?/i)){const mo=MON.findIndex(x=>x.toLowerCase()===m[2].toLowerCase())+1;if(!mo)return null;return `${m[3]}-${pad(mo)}-${pad(m[1])}T${m[4]?ap(m[4],m[6]):'00'}:${m[5]||'00'}`;}
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?)?/i)){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(m[1])}-${pad(m[2])}T${m[4]?ap(m[4],m[6]):'00'}:${m[5]||'00'}`;}
+  return null;
+}
+function timeOf(s){const m=String(s||'').match(/(\d{1,2}):(\d{2})\s*([AP]M)?/i);if(!m)return null;let h=+m[1];const a=(m[3]||'').toUpperCase();if(a==='PM'&&h<12)h+=12;if(a==='AM'&&h===12)h=0;return `${pad(h)}:${m[2]}`;}
+const cityNorm=v=>{if(!v)return undefined;const u=String(v).trim().toUpperCase();if(['INDY','INDPLS','INDIANAPOLIS'].includes(u))return 'Indianapolis';return String(v).trim().toLowerCase().replace(/(^|[\s-])(\w)/g,(m,a,b)=>a+b.toUpperCase());};
+const firstNum=v=>{const m=String(v??'').match(/\d[\d,]*(?:\.\d+)?/);return m?parseFloat(m[0].replace(/,/g,'')):null;};
+const firstInt=v=>{const m=String(v??'').match(/^\s*(\d[\d,]*)/);return m?parseInt(m[1].replace(/,/g,''),10):null;};
+const yes=v=>/^(true|yes|1)$/i.test(String(v||'').trim());
+function rowGetter(header){const idx=new Map();header.forEach((h,i)=>{const k=H(h);if(!idx.has(k))idx.set(k,i);});return (row,...names)=>{for(const n of names){const i=idx.get(n);if(i!=null&&row[i]!=null&&String(row[i]).trim()!=='')return String(row[i]).trim();}return undefined;};}
+function detectKind(header){const hs=new Set(header.map(H));
+  if(hs.has('job code')&&(hs.has('job type')||hs.has('job status')||hs.has('status')||hs.has('start date')))return 'jobs';
+  if(hs.has('job code')&&hs.has('item name'))return 'items';
+  if((hs.has('client code')||hs.has('code'))&&(hs.has('company name')||hs.has('client name')||hs.has('name')))return 'clients';
+  if(hs.has('job id')&&(hs.has('job code')||hs.has('job number')))return 'jobmap';
+  return null;}
+function rowsToClients(rows){const header=rows[0];const g=rowGetter(header);const out=new Map();
+  for(const r of rows.slice(1)){const code=num(g(r,'client code','code'));if(code==null)continue;
+    let c=out.get(code);
+    if(!c){c={code:Math.round(code),name:g(r,'company name','client name','name'),ctype:g(r,'customer type','ctype'),s1:g(r,'street 1','street1','s1'),s2:g(r,'street 2','street2','s2'),city:cityNorm(g(r,'suburb','city')),zip:g(r,'postcode','zip','zip code'),state:g(r,'state'),
+      phone:phoneFmt(g(r,'phone'))||undefined,mobile:phoneFmt(g(r,'mobile'))||undefined,fax:g(r,'fax'),email:(g(r,'email')||'').toLowerCase()||undefined,comm:g(r,'communication type','communication pref','contact method','comm'),ref:g(r,'how did they hear about us','referral source','heard about us','ref'),
+      acct:(g(r,'account type','payment terms','acct')||'Due Upon Receipt').replace(/Reciept/i,'Receipt'),notes:g(r,'notes'),
+      sqft:firstInt(g(r,'square footage','driveway sqft','sqft'))??undefined,sqftRaw:g(r,'square footage')&&firstInt(g(r,'square footage'))==null?g(r,'square footage'):undefined,seal:firstNum(g(r,'seal price','seal'))??undefined,cf:firstNum(g(r,'crackfill price','cf'))??undefined,cfRaw:g(r,'crackfill price')&&firstNum(g(r,'crackfill price'))==null?g(r,'crackfill price'):undefined,
+      inst:(parseAnyDate(g(r,'installation date','install date','inst'))||'').slice(0,10)||undefined,created:parseAnyDate(g(r,'created date','created at','created'))||undefined,updated:parseAnyDate(g(r,'updated date','updated at','updated'))||undefined};
+      const st=g(r,'status','active');if(st!=null&&/^(false|no|0|inactive)$/i.test(st))c.inactive=true;
+      out.set(code,c);}
+    const ct={f:g(r,'contact first name'),l:g(r,'contact last name'),e:g(r,'contact email'),p:phoneFmt(g(r,'contact phone'))||undefined,m:phoneFmt(g(r,'contact mobile'))||undefined,main:yes(g(r,'main contact'))};
+    if(ct.f||ct.l||ct.e||ct.p||ct.m)(c.contacts=c.contacts||[]).push(stripEmpty(ct));}
+  return [...out.values()].map(stripEmpty);}
+function rowsToJobs(rows){const header=rows[0];const g=rowGetter(header);const out=new Map();
+  for(const r of rows.slice(1)){let code=g(r,'job code','code');if(!code)continue;code=String(code).replace(/\.0$/,'');
+    let j=out.get(code);
+    if(!j){const sd=g(r,'start date'),fd=g(r,'finish date');
+      const start=sd?(parseAnyDate(sd)||'').slice(0,10)+'T'+(timeOf(g(r,'start time'))||'09:00'):parseAnyDate(g(r,'scheduled start','start'));
+      const finish=fd?(parseAnyDate(fd)||'').slice(0,10)+'T'+(timeOf(g(r,'finish time'))||'17:00'):parseAnyDate(g(r,'scheduled finish','finish'));
+      j={code,client:num(g(r,'client code','client'))??undefined,cname:g(r,'client name','cname'),site:g(r,'client site name','site name','site'),
+       s1:g(r,'street 1','street1','s1'),s2:g(r,'street 2','street2','s2'),city:cityNorm(g(r,'suburb','city')),state:g(r,'state'),zip:g(r,'postcode','zip'),
+       type:g(r,'job type','type'),status:g(r,'job status','status'),fw:g(r,'fieldworker name','fieldworker','fw'),prio:/high/i.test(g(r,'job priority')||'')?'High':undefined,
+       start:start&&start.length>=16?start:undefined,finish:finish&&finish.length>=16?finish:undefined,
+       astart:parseAnyDate(g(r,'actual start time','actual start','astart'))||undefined,afin:parseAnyDate(g(r,'actual finish time','actual finish','afin'))||undefined,
+       created:parseAnyDate(g(r,'creation date','created at','created'))||undefined,inv:yes(g(r,'invoiced','inv')),invDate:parseAnyDate(g(r,'invoice date','invdate'))||undefined,
+       phone:phoneFmt(g(r,'phone'))||undefined,mobile:phoneFmt(g(r,'mobile'))||undefined,email:(g(r,'email')||'').toLowerCase()||undefined,
+       contact:g(r,'contact name'),si:g(r,'special instructions','si'),desc:g(r,'service description','description','desc'),cn:g(r,'completion notes','cn'),notes:g(r,'notes'),add:g(r,'additional details','add'),
+       okNoAppt:g(r,'ok to go out without call/appointment','ok without appointment'),contacted:(g(r,'text or called customer','text or called')||'').replace(/\|/g,'').trim()||undefined,
+       notReached:parseAnyDate(g(r,'customer not reached/date called or message left','not reached'))||undefined,lookedAt:g(r,'driveway/job has been looked at','looked at'),propSent:g(r,'proposal sent'),
+       sqft:num(g(r,'sqft from notes','square footage','sqft'))??undefined};
+      if(j.client!=null)j.client=Math.round(j.client);
+      out.set(code,j);}
+    const iname=g(r,'item name');if(iname)(j.items=j.items||[]).push({n:iname,q:num(g(r,'item quantity','quantity'))??1,p:num(g(r,'item price','unit price','item total'))??0,c:num(g(r,'item supplier cost','recorded cost'))??undefined});}
+  return [...out.values()].map(stripEmpty);}
+function rowsToItems(rows){const g=rowGetter(rows[0]);const m=new Map();for(const r of rows.slice(1)){const code=String(g(r,'job code')||'').replace(/\.0$/,'');const n=g(r,'item name');if(!code||!n)continue;(m.get(code)||m.set(code,[]).get(code)).push({n,q:num(g(r,'quantity','item quantity'))??1,p:num(g(r,'unit price','item price','line total'))??0,c:num(g(r,'recorded cost','item supplier cost'))??undefined});}return m;}
+function stripEmpty(o){for(const k of Object.keys(o))if(o[k]===undefined||o[k]===''||o[k]===null||o[k]===false)delete o[k];return o;}
+
+async function loadLib(url,globalName){if(window[globalName])return window[globalName];await new Promise((res,rej)=>{const s=document.createElement('script');s.src=url;s.onload=res;s.onerror=()=>rej(new Error('Could not load '+url));document.head.append(s);});return window[globalName];}
+async function fileRows(file){
+  const ext=extOf(file.name);
+  if(ext==='csv'||ext==='txt')return [{name:file.name,rows:parseCSV(await file.text())}];
+  if(ext==='xlsx'||ext==='xls'){const XLSX=await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX');const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+    return wb.SheetNames.map(n=>({name:file.name+' · '+n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,dateNF:'yyyy-mm-dd hh:mm',defval:''}).map(r=>r.map(x=>String(x??'')))}));}
+  if(ext==='numbers')throw new Error('Apple Numbers files cannot be read in a browser. In Numbers choose File → Export To → CSV, then import the CSV.');
+  return [];
+}
+
+const imp={clients:[],jobs:[],items:new Map(),sources:[],jobmap:new Map(),media:[]};
+VIEWS.import={render(main){
+  const admin=Store.canEdit;
+  main.innerHTML=`<div class="head"><div><h1>Import &amp; Backup</h1><p>Bring in Verizon Connect Work exports, attachment ZIPs and backups. Download a full backup.</p></div></div>
+  ${!admin?'<div class="banner warn">Importing and backups need Editor access on this page.</div>':''}
+  <div class="grid g2" style="margin-bottom:16px">
+   <div class="panel"><h2>1 · Records</h2><p class="small muted">Clients and Jobs exports from Verizon (CSV or Excel), the cleaned CSV files, or a backup .json from this system. Rows with the same client code or job number update the existing record.</p>
+    <div class="drop" id="dr1"><p><b>Drop files here</b> or</p><label class="btn">Choose files<input type="file" id="f1" multiple accept=".csv,.xlsx,.xls,.json,.txt,.numbers" hidden></label></div>
+    <div id="r1"></div></div>
+   <div class="panel"><h2>2 · Photos, signatures &amp; PDFs</h2><p class="small muted">The monthly ZIPs from Verizon's Data Export Tool, or loose files. Each file is matched to its job by the job number in its name or folder (or the Job ID in the export's CSV), then stored with the job.</p>
+    <div class="drop" id="dr2"><p><b>Drop ZIPs or files here</b> or</p><label class="btn">Choose files<input type="file" id="f2" multiple accept=".zip,image/*,.heic,.pdf,.csv,video/mp4" hidden></label></div>
+    <div id="r2"></div><p class="small muted" id="usage"></p></div></div>
+  <div class="panel"><h2>3 · Backup</h2><p class="small">Downloads every client, job, line item, setting and file link to one .json file you can keep on a drive or Google Drive, and import here to restore. ${D.meta.lastBackup?'Last backup: '+esc(fmtD(D.meta.lastBackup))+'.':'No backup yet.'}</p>
+   <div class="acts"><button class="btn pri" id="bk" ${admin?'':'disabled'}>Download full backup</button><button class="btn" id="ec">Clients CSV</button><button class="btn" id="ej">Jobs CSV</button></div></div>`;
+  $('#bk').onclick=fullBackup;$('#ec').onclick=exportClientsCSV;$('#ej').onclick=()=>exportJobsCSV();
+  const wire=(dr,inp,fn)=>{const d=$(dr),i=$(inp);i.onchange=()=>{fn([...i.files]);i.value='';};
+    d.ondragover=e=>{e.preventDefault();d.classList.add('over');};d.ondragleave=()=>d.classList.remove('over');d.ondrop=e=>{e.preventDefault();d.classList.remove('over');fn([...e.dataTransfer.files]);};};
+  wire('#dr1','#f1',readRecordFiles);wire('#dr2','#f2',readMediaFiles);
+  if(Store.assets)Store.assets.list().then(r=>{const u=r.usage;if(!u){$('#usage').textContent='File storage: 1 GB on the free database plan, 100 GB on Pro.';return;}$('#usage').textContent=`File storage: ${u.files.toLocaleString()} of ${u.maxFiles.toLocaleString()} files, ${(u.bytes/1048576).toFixed(0)} MB of ${(u.maxBytes/1048576).toFixed(0)} MB used.`;}).catch(()=>{});
+  drawRecordPreview();drawMediaPreview();
+}};
+async function readRecordFiles(files){
+  const host=$('#r1');host.innerHTML='<p class="muted">Reading…</p>';
+  for(const f of files){
+    try{
+      if(extOf(f.name)==='json'){const o=JSON.parse(await f.text());if(Array.isArray(o.clients))imp.clients.push(...o.clients);if(Array.isArray(o.jobs))imp.jobs.push(...o.jobs);imp.sources.push(`${f.name}: backup with ${(o.clients||[]).length} clients, ${(o.jobs||[]).length} jobs`);
+        if(o.settings&&Store.canEdit&&await confirmBox('Restore settings too?','This backup also has settings (fieldworkers, job types, lists). Replace the current settings with them?','Restore settings'))await saveCfg(o.settings);continue;}
+      for(const s of await fileRows(f)){if(!s.rows.length)continue;const k=detectKind(s.rows[0]);
+        if(k==='clients'){const r=rowsToClients(s.rows);imp.clients.push(...r);imp.sources.push(`${s.name}: ${r.length} clients`);}
+        else if(k==='jobs'){const r=rowsToJobs(s.rows);imp.jobs.push(...r);imp.sources.push(`${s.name}: ${r.length} jobs`);}
+        else if(k==='items'){const m=rowsToItems(s.rows);for(const [c,l] of m)imp.items.set(c,l);imp.sources.push(`${s.name}: line items for ${m.size} jobs`);}
+        else imp.sources.push(`${s.name}: not recognised (no Client Code or Job Code column)`);}
+    }catch(e){imp.sources.push(`${f.name}: ${e.message}`);}
+  }
+  drawRecordPreview();
+}
+function diffRecords(kind,recs,mode){
+  const cur=D[kind];let add=[],upd=[],same=0;
+  for(const r0 of recs){const k=String(r0.code);const ex=cur.get(k);
+    if(!ex){add.push(r0);continue;}
+    if(mode==='new'){same++;continue;}
+    const merged={...ex,...r0};if(ex.hist)merged.hist=ex.hist;
+    if(kind==='jobs'&&!r0.items&&ex.items)merged.items=ex.items;
+    if(kind==='clients'&&!r0.contacts&&ex.contacts)merged.contacts=ex.contacts;
+    delete merged.updated;delete merged.by;const a={...ex};delete a.updated;delete a.by;
+    if(JSON.stringify(merged)===JSON.stringify(a))same++;else upd.push(merged);}
+  return {add,upd,same};
+}
+let impMode='update';
+function drawRecordPreview(){
+  const host=$('#r1');if(!host)return;
+  for(const j of imp.jobs){const l=imp.items.get(String(j.code));if(l&&!j.items)j.items=l;}
+  for(const [c,l] of imp.items){if(!imp.jobs.some(j=>String(j.code)===c)){const ex=D.jobs.get(c);if(ex&&!ex.items)imp.jobs.push({...ex,items:l});}}
+  imp.items=new Map();
+  if(!imp.sources.length){host.innerHTML='';return;}
+  const dc=diffRecords('clients',imp.clients,impMode),dj=diffRecords('jobs',imp.jobs,impMode);
+  host.innerHTML=`<ul class="small">${imp.sources.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
+   <label class="f"><span>When a record already exists</span><select id="mode">${opts([{v:'update',t:'Update it with the file’s values'},{v:'new',t:'Keep what is here (add new only)'}],impMode)}</select></label>
+   <div class="tw"><table><thead><tr><th></th><th class="n">New</th><th class="n">Updated</th><th class="n">Unchanged</th></tr></thead><tbody>
+   <tr><td>Clients</td><td class="n">${dc.add.length}</td><td class="n">${dc.upd.length}</td><td class="n">${dc.same}</td></tr><tr><td>Jobs</td><td class="n">${dj.add.length}</td><td class="n">${dj.upd.length}</td><td class="n">${dj.same}</td></tr></tbody></table></div>
+   <div class="prog" hidden id="p1"><i></i></div><p class="acts" style="margin-top:10px"><button class="btn pri" id="go1" ${(dc.add.length+dc.upd.length+dj.add.length+dj.upd.length)&&Store.canEdit?'':'disabled'}>Import ${dc.add.length+dc.upd.length+dj.add.length+dj.upd.length} records</button><button class="btn" id="cl1">Clear</button></p>`;
+  $('#mode').onchange=e=>{impMode=e.target.value;drawRecordPreview();};
+  $('#cl1').onclick=()=>{imp.clients=[];imp.jobs=[];imp.sources=[];drawRecordPreview();};
+  $('#go1').onclick=async()=>{const b=$('#go1');b.disabled=true;
+    const isLive=(k,r)=>Store.backend!=='supabase'&&D.live[k].has(String(r.code));
+    const recs=[['clients',[...dc.add,...dc.upd].filter(r=>!isLive('clients',r))],['jobs',[...dj.add,...dj.upd].filter(r=>!isLive('jobs',r))]];
+    const liveOnes=[...[...dc.add,...dc.upd].filter(r=>isLive('clients',r)).map(r=>['clients',r]),...[...dj.add,...dj.upd].filter(r=>isLive('jobs',r)).map(r=>['jobs',r])];
+    try{await writeArchive(recs,imp.sources.join('; '),(d,t)=>{$('#p1').hidden=false;$('#p1 i').style.width=(d/t*100)+'%';});
+      for(const [k,r] of liveOnes){await saveRecord(k,r);await sleep(80);}
+      toast(`Imported ${dc.add.length+dj.add.length} new and ${dc.upd.length+dj.upd.length} updated records`);imp.clients=[];imp.jobs=[];imp.sources=[];if(Store.backend==='supabase'){toast('Reloading with the imported records…');setTimeout(()=>location.reload(),1500);}}
+    catch(e){toast('Import stopped: '+(e.message||e.code));b.disabled=false;}
+    drawRecordPreview();};
+}
+async function writeArchive(groups,source,progress){
+  if(Store.backend==='supabase'){const tot=groups.reduce((s,g)=>s+g[1].length,0);let done=0;for(const [kind,recs] of groups){const st=recs.map(r=>({...r,updated:nowTS(),by:Store.uid}));await Store.bulk(kind,st,(d)=>progress&&progress(done+d,tot));done+=recs.length;}return;}
+  const chunks=[];
+  for(const [kind,recs] of groups){let cur=[],size=0;for(const r of recs){const s=JSON.stringify(r).length;if(size+s>180000&&cur.length){chunks.push({kind,recs:cur});cur=[];size=0;}cur.push(r);size+=s;}if(cur.length)chunks.push({kind,recs:cur});}
+  const base=Date.now();
+  for(const [i,c] of chunks.entries()){const seq=base+i;const doc={kind:c.kind,seq,at:nowTS(),by:Store.uid||null,source:String(source||'').slice(0,500),recs:c.recs};
+    await Store.set('archive','a'+seq,doc);if(Store.mode!=='shared'){}progress&&progress(i+1,chunks.length);await sleep(Store.mode==='shared'?250:0);}
+}
+
+/* attachments */
+function matchJob(path){
+  const toks=String(path).match(/\d+(?:\.\d+)?/g)||[];
+  for(const t of toks){if(imp.jobmap.has(t))return imp.jobmap.get(t);}
+  const parts=String(path).split('/');
+  for(const p of [...parts].reverse()){for(const t of (p.match(/\d+(?:\.\d+)?/g)||[])){if(D.jobs.has(t))return t;const i=t.replace(/\.\d+$/,'');if(D.jobs.has(i))return i;}}
+  return null;
+}
+async function readMediaFiles(files){
+  const host=$('#r2');host.innerHTML='<p class="muted">Reading…</p>';
+  for(const f of files){
+    try{
+      if(extOf(f.name)==='zip'){const JSZip=await loadLib('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js','JSZip');const z=await JSZip.loadAsync(f);
+        const entries=Object.values(z.files).filter(e=>!e.dir&&!/(^|\/)(__MACOSX|\.)/.test(e.name));
+        for(const e of entries.filter(e=>/\.(csv)$/i.test(e.name))){const rows=parseCSV(await e.async('string'));if(!rows.length)continue;const g=rowGetter(rows[0]);
+          if(rows[0].some(h=>H(h)==='job id'))for(const r of rows.slice(1)){const id=g(r,'job id'),code=g(r,'job code','job number');if(id&&code)imp.jobmap.set(String(id),String(code).replace(/\.0$/,''));}
+          const k=detectKind(rows[0]);if(k==='jobs'){const r=rowsToJobs(rows);imp.jobs.push(...r);imp.sources.push(`${f.name} › ${e.name}: ${r.length} jobs`);}}
+        for(const e of entries.filter(e=>!/\.(csv)$/i.test(e.name)))imp.media.push({path:f.name+' › '+e.name,name:e.name.split('/').pop(),get:()=>e.async('blob'),size:e._data&&e._data.uncompressedSize||0});
+      }else if(extOf(f.name)==='csv'){const rows=parseCSV(await f.text());const g=rowGetter(rows[0]||[]);if((rows[0]||[]).some(h=>H(h)==='job id'))for(const r of rows.slice(1)){const id=g(r,'job id'),code=g(r,'job code','job number');if(id&&code)imp.jobmap.set(String(id),String(code).replace(/\.0$/,''));}}
+      else imp.media.push({path:(f.webkitRelativePath||f.name),name:f.name,get:async()=>f,size:f.size});
+    }catch(e){toast(`${f.name}: ${e.message}`);}
+  }
+  for(const m of imp.media)if(m.job===undefined)m.job=matchJob(m.path);
+  drawMediaPreview();drawRecordPreview();
+}
+let mediaRun=null;
+function drawMediaPreview(){
+  const host=$('#r2');if(!host)return;const L=imp.media;if(!L.length){host.innerHTML='';return;}
+  const sup=m=>!!UPLOAD_TYPES[extOf(m.name)]||/\.hei[cf]$/i.test(m.name);const ok=L.filter(m=>m.job&&!m.done&&sup(m));const un=L.filter(m=>!m.job&&!m.done&&sup(m));const bad=L.filter(m=>!m.done&&!sup(m));const done=L.filter(m=>m.done);
+  host.innerHTML=`<p><b>${L.length.toLocaleString()}</b> files · <b>${ok.length.toLocaleString()}</b> matched and ready · ${un.length} unmatched · ${bad.length} unsupported type · ${done.length} done</p>
+   ${un.length?`<details><summary>${un.length} unmatched files: type a job number to attach</summary><div class="tw" style="max-height:300px"><table><tbody>${un.slice(0,200).map((m,i)=>`<tr><td class="small">${esc(m.path)}</td><td><input data-u="${L.indexOf(m)}" placeholder="Job #" style="width:110px;min-height:34px"></td></tr>`).join('')}</tbody></table></div></details>`:''}
+   ${bad.length?`<p class="small muted">Unsupported (skipped): ${esc([...new Set(bad.map(m=>'.'+extOf(m.name)))].join(', '))}. Supported: photos (JPG, PNG, HEIC), PDF, MP4.</p>`:''}
+   <div class="prog" hidden id="p2"><i></i></div><p class="small" id="s2"></p>
+   <p class="acts"><button class="btn pri" id="go2" ${ok.length&&Store.assets?'':'disabled'}>Upload ${ok.length.toLocaleString()} files</button>${mediaRun?'<button class="btn" id="stop2">Pause</button>':''}<button class="btn" id="cl2">Clear</button></p>
+   ${!Store.assets?'<p class="small muted">Uploading needs Editor access on the claude.ai page.</p>':''}`;
+  $$('[data-u]',host).forEach(i=>i.onchange=()=>{const m=L[+i.dataset.u];const v=i.value.trim();if(D.jobs.has(v)){m.job=v;drawMediaPreview();}else toast('No job '+v);});
+  $('#cl2').onclick=()=>{imp.media=[];drawMediaPreview();};
+  if($('#stop2'))$('#stop2').onclick=()=>{if(mediaRun)mediaRun.stop=true;};
+  $('#go2').onclick=async()=>{
+    const run=mediaRun={stop:false};$('#go2').disabled=true;const todo=ok;const per=new Map();let n=0,fail=0;$('#p2').hidden=false;
+    const flush=async()=>{for(const [code,list] of per){await addJobFiles(code,list);}per.clear();};
+    for(const m of todo){if(run.stop)break;
+      try{const existing=await (async()=>{if(!m._checked){const l=await jobFiles(m.job);m._checked=true;return l.some(x=>x.src===m.path);}return false;})();
+        if(!existing){const r=await uploadOne(await m.get(),m.name);r.src=m.path;(per.get(m.job)||per.set(m.job,[]).get(m.job)).push(r);}
+        m.done=true;}catch(e){fail++;m.err=e.message||e.code;if(e.code==='quota_or_state'){toast('File storage is full.');break;}}
+      n++;$('#p2 i').style.width=(n/todo.length*100)+'%';$('#s2').textContent=`${n.toLocaleString()} of ${todo.length.toLocaleString()} · ${fail} failed`;
+      if(per.size>=15)await flush();}
+    await flush();mediaRun=null;toast(`Uploaded ${n-fail} files${fail?`, ${fail} failed`:''}`);drawMediaPreview();};
+}
+
+/* ===== Settings ===== */
+async function saveCfg(c){D.cfg=c;try{await Store.set('config','settings',JSON.parse(JSON.stringify(c)));toast('Settings saved');}catch(e){toast('Only editors can change settings');}rerender();}
+VIEWS.settings={render(main,arg){
+  const tab=arg||'company';const C=JSON.parse(JSON.stringify(cfg()));const ro=Store.backend==='supabase'?!Store.isAdmin:!Store.canEdit;
+  const tabs={company:'Company',...(Store.backend==='supabase'?{team:'Team'}:{}),fieldworkers:'Fieldworkers',types:'Job types',statuses:'Statuses',items:'Items',lists:'Lists',data:'Data'};
+  const counts=new Map();for(const j of D.jobs.values())counts.set(j.type,(counts.get(j.type)||0)+1);
+  const fwc=new Map();for(const j of D.jobs.values())fwc.set(j.fw,(fwc.get(j.fw)||0)+1);
+  let body='';
+  if(tab==='company')body=`<div class="panel" style="max-width:720px">
+    <label class="f"><span>Company name</span><input id="cn" value="${esc(C.company.name)}"></label><label class="f"><span>Phone</span><input id="cp" value="${esc(C.company.phone)}"></label>
+    <label class="f"><span>Email</span><input id="ce" value="${esc(C.company.email)}"></label><label class="f"><span>Address</span><input id="ca" value="${esc(C.company.address)}"></label>
+    <label class="f top"><span>Invoice note</span><textarea id="ci">${esc(C.company.invoiceNote)}</textarea></label>
+    <label class="f"><span>Default start time</span><input type="time" id="ds" value="${esc(C.defaultStart)}"></label><label class="f"><span>Default finish time</span><input type="time" id="df" value="${esc(C.defaultFinish)}"></label></div>`;
+  if(tab==='fieldworkers')body=`<p class="muted">Mobile numbers and emails are used when you send job details to a fieldworker. Renaming someone does not rename their past jobs.</p><div class="tw"><table><thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Active</th><th class="n">Jobs</th></tr></thead><tbody>${C.fieldworkers.map((f,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(f.n)}"></td><td><input data-i="${i}" data-f="mobile" value="${esc(f.mobile)}"></td><td><input data-i="${i}" data-f="email" value="${esc(f.email)}"></td><td><input type="checkbox" data-i="${i}" data-f="active" ${f.active!==false?'checked':''}></td><td class="n">${fwc.get(f.n)||0}</td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add fieldworker</button></p>`;
+  if(tab==='types')body=`<p class="muted">Inactive types stay on old jobs but are hidden when creating new ones.</p><div class="tw"><table><thead><tr><th>Job type</th><th>Active</th><th class="n">Jobs</th></tr></thead><tbody>${C.jobTypes.map((t,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(t.n)}"></td><td><input type="checkbox" data-i="${i}" data-f="active" ${t.active!==false?'checked':''}></td><td class="n">${counts.get(t.n)||0}</td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add job type</button></p>
+    <h3 style="margin-top:18px">Job descriptions (one per line)</h3><textarea id="descs" style="min-height:160px">${esc(C.descriptions.join('\n'))}</textarea>`;
+  if(tab==='statuses')body=`<p class="muted">Statuses drive the dashboard and the field screen. Finished = fieldworker done; Completed = invoiced.</p><div class="tw"><table><thead><tr><th>Status</th><th>Colour group</th></tr></thead><tbody>${C.statuses.map((s,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(s.n)}" ${DEFAULT_STATUSES.some(d=>d.n===s.n)?'readonly':''}></td><td><select data-i="${i}" data-f="k">${opts([{v:'new',t:'Grey · waiting'},{v:'go',t:'Amber · out in the field'},{v:'fin',t:'Blue · finished'},{v:'done',t:'Green · completed'},{v:'bad',t:'Red · closed'}],s.k)}</select></td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add status</button></p>`;
+  if(tab==='items')body=`<p class="muted">Price list used when adding items to a job. Leave the price blank to type it each time.</p><div class="tw"><table><thead><tr><th>Item</th><th class="n">Default price</th></tr></thead><tbody>${C.items.map((t,i)=>`<tr><td><input data-i="${i}" data-f="n" value="${esc(t.n)}"></td><td><input data-i="${i}" data-f="p" inputmode="decimal" value="${esc(t.p??'')}" style="max-width:140px"></td></tr>`).join('')}</tbody></table></div><p><button class="btn" id="add">+ Add item</button></p>`;
+  if(tab==='lists')body=`<div class="grid g2">${[['accountTypes','Account types'],['contactMethods','Contact methods'],['customerTypes','Customer types'],['sources','How did they hear about us']].map(([k,t])=>`<label><b>${t}</b> <span class="muted small">(one per line)</span><textarea data-l="${k}" style="min-height:150px">${esc(C[k].join('\n'))}</textarea></label>`).join('')}</div>`;
+  if(tab==='team')body='<div id="team"><p class="muted">Loading…</p></div>';
+  if(tab==='data'&&Store.backend==='supabase')body=`<div class="panel" style="max-width:760px"><h2>Storage</h2><dl class="kv"><dt>Database</dt><dd>Your own Supabase project (PostgreSQL), locked so only approved staff can read it</dd><dt>Totals</dt><dd>${D.clients.size.toLocaleString()} clients, ${D.jobs.size.toLocaleString()} jobs</dd><dt>Change log</dt><dd>Every save keeps the previous version in the audit table</dd><dt>Last backup</dt><dd>${esc(D.meta.lastBackup?fmtD(D.meta.lastBackup):'Never')}</dd></dl><p><a class="btn" href="#import">Download a backup</a></p></div>`;
+  else if(tab==='data'){const lj=D.live.jobs.size,lc=D.live.clients.size;
+    body=`<div class="grid g2"><div class="panel"><h2>Storage</h2><dl class="kv"><dt>Connection</dt><dd>${Store.mode==='shared'?'Shared database (everyone with access sees the same data)':'This browser only'}</dd>
+     <dt>History files</dt><dd>${D.base.clients.length.toLocaleString()} clients, ${D.base.jobs.length.toLocaleString()} jobs (from Verizon Connect Work)</dd><dt>Imported batches</dt><dd>${D.arch.length}</dd>
+     <dt>Records changed here</dt><dd>${lc.toLocaleString()} clients, ${lj.toLocaleString()} jobs</dd><dt>Totals</dt><dd>${D.clients.size.toLocaleString()} clients, ${D.jobs.size.toLocaleString()} jobs</dd><dt>Last backup</dt><dd>${esc(D.meta.lastBackup?fmtD(D.meta.lastBackup):'Never')}</dd></dl></div>
+     <div class="panel"><h2>Housekeeping</h2><p class="small">Records changed in this system are kept one per document. The database holds up to 25,000 documents, so once more than 1,500 accumulate, opening the app as an editor packs the oldest into batches automatically. You can also do it now.</p><button class="btn" id="cmp" ${ro||Store.mode!=='shared'?'disabled':''}>Compact now</button><p class="small muted" id="cmps"></p></div></div>`;}
+  main.innerHTML=`<div class="head"><div><h1>Settings</h1>${ro?'<p>Only editors of this page can change settings.</p>':''}</div>${tab!=='data'&&tab!=='team'?`<div class="acts"><button class="btn pri" id="sv" ${ro?'disabled':''}>Save settings</button></div>`:''}</div>
+   <div class="tabs">${Object.entries(tabs).map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${esc(t)}</button>`).join('')}</div>${body}`;
+  $$('[data-t]',main).forEach(b=>b.onclick=()=>go('settings-'+b.dataset.t));
+  if(tab==='team')teamPanel($('#team'));
+  const arr={fieldworkers:C.fieldworkers,types:C.jobTypes,statuses:C.statuses,items:C.items}[tab];
+  if(arr){$$('[data-i]',main).forEach(inp=>inp.oninput=inp.onchange=()=>{const o=arr[+inp.dataset.i];const f=inp.dataset.f;o[f]=inp.type==='checkbox'?inp.checked:f==='p'?num(inp.value):inp.value;});
+    const add=$('#add');if(add)add.onclick=()=>{arr.push(tab==='statuses'?{n:'New status',k:'new'}:tab==='items'?{n:'',p:null}:tab==='types'?{n:'',active:true}:{n:'',mobile:'',email:'',active:true});D.cfg=C;route(true);setTimeout(()=>{const l=$$('input[data-f=n]',main).pop();l&&l.focus();},50);};}
+  const sv=$('#sv');if(sv)sv.onclick=()=>{
+    if(tab==='company')Object.assign(C.company,{name:$('#cn').value.trim()||'Phillips Paving',phone:$('#cp').value.trim(),email:$('#ce').value.trim(),address:$('#ca').value.trim(),invoiceNote:$('#ci').value.trim()}),C.defaultStart=$('#ds').value||'09:00',C.defaultFinish=$('#df').value||'17:00';
+    if(tab==='types')C.descriptions=$('#descs').value.split('\n').map(s=>s.trim()).filter(Boolean);
+    if(tab==='lists')$$('[data-l]',main).forEach(t=>C[t.dataset.l]=t.value.split('\n').map(s=>s.trim()).filter(Boolean));
+    C.fieldworkers=C.fieldworkers.filter(f=>f.n.trim());C.jobTypes=C.jobTypes.filter(t=>t.n.trim());C.items=C.items.filter(t=>t.n.trim());C.statuses=C.statuses.filter(s=>s.n.trim());
+    saveCfg(C);};
+  const cmp=$('#cmp');if(cmp)cmp.onclick=async()=>{cmp.disabled=true;$('#cmps').textContent='Packing…';const n=await compact(true);$('#cmps').textContent=n?`Packed ${n} records into batches.`:'Nothing to pack, or someone else is doing it.';};
+}};
+
+/* pack old live records into archive batches so the database never fills */
+async function compact(force){
+  if(Store.backend==='supabase'||Store.mode!=='shared'||!Store.canEdit)return 0;
+  const LIMIT=1500,KEEP=600;let moved=0;
+  for(const kind of ['jobs','clients']){
+    const live=[...D.live[kind].values()];if(!force&&live.length<=LIMIT)continue;
+    if(live.length<=(force?0:KEEP))continue;
+    let lease;try{lease=await Store.db.doc('config/compact').acquire({holder:Store.uid||uid(),ttlMs:300000});}catch(e){return moved;}
+    if(!lease.acquired)return moved;
+    const pick=live.sort((a,b)=>(a.updated||'').localeCompare(b.updated||'')).slice(0,force?live.length:live.length-KEEP);
+    await writeArchive([[kind,pick]],'compaction');
+    for(const r of pick){try{const cur=await Store.get(kind,String(r.code));if(cur&&cur.updated===r.updated){await Store.del(kind,String(r.code));moved++;}}catch(e){}await sleep(120);}
+  }
+  return moved;
+}
+
+/* ===== standalone mode: Supabase database, logins and file storage ===== */
+const SB={client:null,session:null,profile:null};
+function sbOn(){return !!(window.PP_CONFIG&&PP_CONFIG.url&&PP_CONFIG.key);}
+const SBT={clients:{t:'clients',k:'code'},jobs:{t:'jobs',k:'code'},config:{t:'config',k:'id'},files:{t:'files',k:'job'}};
+async function sbLoad(){
+  if(!window.supabase)await loadLib('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js','supabase');
+  SB.client=window.supabase.createClient(PP_CONFIG.url,PP_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+}
+function authShell(inner){
+  $('main').innerHTML=`<div style="max-width:420px;margin:6vh auto 0"><div class="panel">${inner}</div><p class="small muted" style="text-align:center;margin-top:14px">Phillips Paving staff only. Customer records are private.</p></div>`;
+}
+function loginForm(mode,msg){
+  return new Promise(res=>{
+    const isUp=mode==='signup',isForgot=mode==='forgot';
+    authShell(`<h1 style="margin-bottom:6px">${isUp?'Create your account':isForgot?'Reset password':'Sign in'}</h1>
+     <p class="muted small" style="margin-top:0">${isUp?'After you sign up, the office approves your account.':isForgot?'We will email you a link to set a new password.':'Use the email and password you signed up with.'}</p>
+     ${msg?`<div class="banner">${esc(msg)}</div>`:''}
+     <form id="af" novalidate>
+      ${isUp?'<label class="small">Your name<input name="name" autocomplete="name" required></label>':''}
+      <label class="small" style="display:block;margin-top:8px">Email<input name="email" type="email" autocomplete="email" required autofocus></label>
+      ${isForgot?'':`<label class="small" style="display:block;margin-top:8px">Password<input name="pw" type="password" autocomplete="${isUp?'new-password':'current-password'}" required minlength="8"></label>`}
+      <p id="aerr" class="small" style="color:var(--bad);min-height:1.4em"></p>
+      <button class="btn pri" style="width:100%">${isUp?'Create account':isForgot?'Send reset link':'Sign in'}</button></form>
+     <p class="small" style="text-align:center;margin-top:14px">${isUp||isForgot?'<a href="#" data-m="login">Back to sign in</a>':'<a href="#" data-m="signup">Create an account</a> · <a href="#" data-m="forgot">Forgot password?</a>'}</p>`);
+    $$('[data-m]').forEach(a=>a.onclick=e=>{e.preventDefault();res(loginForm(a.dataset.m));});
+    $('#af').onsubmit=async e=>{e.preventDefault();const f=e.target;const err=$('#aerr');err.textContent='';const btn=f.querySelector('button');btn.disabled=true;
+      const email=f.email.value.trim().toLowerCase();
+      try{
+        if(isForgot){const {error}=await SB.client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;res(loginForm('login','If that email has an account, a reset link is on its way.'));return;}
+        if(f.pw.value.length<8)throw new Error('Use at least 8 characters for the password.');
+        if(isUp){const {data,error}=await SB.client.auth.signUp({email,password:f.pw.value,options:{data:{name:f.name.value.trim()},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+          if(data.session){res(true);return;}res(loginForm('login','Check your email and click the confirmation link, then sign in here.'));return;}
+        const {error}=await SB.client.auth.signInWithPassword({email,password:f.pw.value});if(error)throw error;res(true);
+      }catch(x){err.textContent=x.message||String(x);btn.disabled=false;}};
+  });
+}
+function newPasswordForm(){
+  return new Promise(res=>{
+    authShell(`<h1>Set a new password</h1><form id="np"><label class="small">New password<input name="pw" type="password" minlength="8" autocomplete="new-password" required autofocus></label><p id="aerr" class="small" style="color:var(--bad);min-height:1.4em"></p><button class="btn pri" style="width:100%">Save password</button></form>`);
+    $('#np').onsubmit=async e=>{e.preventDefault();const pw=e.target.pw.value;if(pw.length<8){$('#aerr').textContent='Use at least 8 characters.';return;}
+      const {error}=await SB.client.auth.updateUser({password:pw});if(error){$('#aerr').textContent=error.message;return;}history.replaceState(null,'',location.pathname);res(true);};
+  });
+}
+async function authGate(){
+  document.body.classList.add('locked');
+  try{await sbLoad();}catch(e){authShell(`<h1>Can't reach the login service</h1><p>Check the internet connection and reload.</p>`);throw e;}
+  let recovery=/type=recovery/.test(location.hash);
+  SB.client.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')recovery=true;});
+  await sleep(50);
+  for(;;){
+    let {data:{session}}=await SB.client.auth.getSession();
+    if(session&&recovery){await newPasswordForm();recovery=false;({data:{session}}=await SB.client.auth.getSession());}
+    if(!session){if(/access_token|type=/.test(location.hash))history.replaceState(null,'',location.pathname);await loginForm('login');continue;}
+    SB.session=session;
+    const {data:p,error}=await SB.client.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
+    if(error){authShell(`<h1>Almost there</h1><p>The database is not set up yet (${esc(error.message)}). Run setup.sql in Supabase, then reload.</p><button class="btn" id="so">Sign out</button>`);$('#so').onclick=sbSignOut;return new Promise(()=>{});}
+    SB.profile=p||{role:'pending',email:session.user.email};
+    if(SB.profile.role==='pending'){authShell(`<h1>Waiting for approval</h1><p>You're signed in as <b>${esc(session.user.email)}</b>. The office needs to approve your account in Settings → Team before you can see jobs.</p><div class="acts"><button class="btn pri" id="rl">Check again</button><button class="btn" id="so">Sign out</button></div>`);
+      $('#rl').onclick=()=>location.reload();$('#so').onclick=sbSignOut;return new Promise(()=>{});}
+    return;
+  }
+}
+async function sbSignOut(){try{await SB.client.auth.signOut();}catch(e){}try{localStorage.removeItem('pp-fw');}catch(e){}location.hash='';location.reload();}
+
+function sbInstall(){
+  const S=Store,C=SB.client,uidv=SB.session.user.id,role=SB.profile.role;
+  Object.assign(S,{backend:'supabase',mode:'shared',uid:uidv,role,canEdit:role==='admin'||role==='office',isAdmin:role==='admin',canWrite:true,
+    me:{name:SB.profile.name||SB.profile.email||'',avatarUrl:''}});
+  const fail=(error)=>{const e=new Error(error.message||String(error));e.code=/permission|policy|row-level/i.test(error.message||'')?'invalid_argument':'unavailable';throw e;};
+  const row=(col,id,data)=>{const T=SBT[col];return {[T.k]:String(id),data,updated_at:new Date().toISOString(),updated_by:uidv};};
+  S.watch=function(col,fn){
+    const T=SBT[col];if(!T){setTimeout(()=>fn([]),0);return()=>{};}
+    const map=new Map();let loaded=false;
+    const emit=debounce(()=>fn([...map.entries()].map(([id,d])=>({id,data:()=>d}))),150);
+    C.channel('rt-'+col).on('postgres_changes',{event:'*',schema:'public',table:T.t},p=>{
+      if(p.eventType==='DELETE'){if(p.old&&p.old[T.k]!=null)map.delete(String(p.old[T.k]));}else if(p.new)map.set(String(p.new[T.k]),p.new.data);
+      if(loaded)emit();}).subscribe();
+    (async()=>{const seen=new Set(map.keys());let from=0;
+      for(;;){const {data,error}=await C.from(T.t).select(`${T.k},data`).order(T.k).range(from,from+999);
+        if(error){toast('Could not load '+col+': '+error.message);break;}
+        for(const r of data){const k=String(r[T.k]);if(!seen.has(k))map.set(k,r.data);}
+        if(data.length<1000)break;from+=1000;}
+      loaded=true;fn([...map.entries()].map(([id,d])=>({id,data:()=>d})));})();
+    return()=>{};
+  };
+  S.set=async(col,id,data)=>{const {error}=await C.from(SBT[col].t).upsert(row(col,id,data));if(error)fail(error);};
+  S.get=async(col,id)=>{const T=SBT[col];const {data,error}=await C.from(T.t).select('data').eq(T.k,String(id)).maybeSingle();if(error)fail(error);return data?data.data:null;};
+  S.del=async(col,id)=>{const T=SBT[col];const {error}=await C.from(T.t).delete().eq(T.k,String(id));if(error)fail(error);};
+  S.list=async(col)=>{const T=SBT[col];const out=[];let from=0;for(;;){const {data,error}=await C.from(T.t).select(`${T.k},data`).order(T.k).range(from,from+999);if(error)fail(error);for(const r of data)out.push({id:r[T.k],...r.data});if(data.length<1000)break;from+=1000;}return out;};
+  S.bulk=async(col,recs,progress)=>{for(let i=0;i<recs.length;i+=400){const part=recs.slice(i,i+400).map(r=>row(col,r.code,r));const {error}=await C.from(SBT[col].t).upsert(part);if(error)fail(error);progress&&progress(Math.min(recs.length,i+400),recs.length);}};
+  S.assets={
+    async upload(blob,{type}){const ext=(Object.entries(UPLOAD_TYPES).find(([,t])=>t===type)||['bin'])[0];
+      const path=`${new Date().getFullYear()}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+      const {error}=await C.storage.from('job-files').upload(path,blob,{contentType:type,upsert:false});
+      if(error){const e=new Error(error.message);e.code=/size|large/i.test(error.message)?'too_large':'upstream_error';throw e;}
+      return {id:path,url:'',sizeBytes:blob.size,contentType:type};},
+    async list(){return {assets:[],usage:null};}
+  };
+  S.init=async()=>{};
+  document.body.classList.remove('locked');
+  const who=$('#me');
+  who.innerHTML=`<span>${esc(S.me.name)}</span> <button class="btn sm" id="so" style="min-height:32px;background:#3a4247;color:#fff;border-color:#4a5258">Sign out</button>`;
+  $('#so').onclick=sbSignOut;
+  if(SB.profile.fieldworker&&!(()=>{try{return localStorage.getItem('pp-fw');}catch(e){return null;}})()){try{localStorage.setItem('pp-fw',SB.profile.fieldworker);}catch(e){}}
+}
+async function signedUrls(paths){
+  if(Store.backend!=='supabase'||!paths.length)return {};
+  const {data,error}=await SB.client.storage.from('job-files').createSignedUrls(paths,3600);
+  if(error)return {};const m={};for(const r of data||[])if(r.signedUrl)m[r.path]=r.signedUrl;return m;
+}
+
+/* Settings → Team (admin approves accounts and sets roles) */
+async function teamPanel(host){
+  if(Store.backend!=='supabase'){host.innerHTML='<p class="muted">Team accounts apply to the standalone website.</p>';return;}
+  const {data,error}=await SB.client.from('profiles').select('*').order('created_at');
+  if(error){host.innerHTML=`<p class="muted">${esc(error.message)}</p>`;return;}
+  const roles=[{v:'pending',t:'Waiting for approval (no access)'},{v:'field',t:'Field (jobs and clients)'},{v:'office',t:'Office (plus import and backup)'},{v:'admin',t:'Admin (plus settings and team)'}];
+  host.innerHTML=`<p class="muted">New people sign up on the login page, then appear here. Choose their access and, for estimators and crews, which fieldworker they are.</p>
+   <div class="tw"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Fieldworker</th><th></th></tr></thead><tbody>${data.map(p=>`<tr><td>${esc(p.name||'')}</td><td>${esc(p.email||'')}</td>
+   <td><select data-r="${esc(p.id)}" ${Store.isAdmin&&p.id!==Store.uid?'':'disabled'}>${opts(roles,p.role)}</select></td>
+   <td><select data-f="${esc(p.id)}" ${Store.isAdmin?'':'disabled'}>${opts(withCurrent(activeFW(),p.fieldworker),p.fieldworker,'—')}</select></td>
+   <td><button class="btn sm" data-s="${esc(p.id)}" ${Store.isAdmin?'':'disabled'}>Save</button></td></tr>`).join('')}</tbody></table></div>`;
+  $$('[data-s]',host).forEach(b=>b.onclick=async()=>{const id=b.dataset.s;const r=host.querySelector(`[data-r="${CSS.escape(id)}"]`).value,f=host.querySelector(`[data-f="${CSS.escape(id)}"]`).value||null;
+    const {error}=await SB.client.from('profiles').update({role:r,fieldworker:f}).eq('id',id);toast(error?'Not saved: '+error.message:'Saved');});
+}
+
+/* ===== start-up ===== */
+(async function start(){
+  const status=t=>{const s=$('#lstat');if(s)s.textContent=t;};
+  const standalone=sbOn();
+  let histDone=false;
+  D.savedCfg=null;
+  D.applyCfg=()=>{if(!histDone)return;const def=defaultCfg();const s=D.savedCfg;D.cfg=s?{...def,...s,company:{...def.company,...(s.company||{})}}:def;};
+  let hist=Promise.resolve();
+  if(standalone){
+    await authGate();sbInstall();
+    $('main').innerHTML='<div class="loading"><div><div class="spin"></div><p id="lstat">Loading records…</p></div></div>';
+  }else{
+    const sizes={clients:1641055,jobs:4968207};const got={clients:0,jobs:0};
+    hist=loadHistory((f,n)=>{got[f]=n;const p=Math.min(100,Math.round((got.clients+got.jobs)/(sizes.clients+sizes.jobs)*100));status(`Loading 8 years of records… ${p}%`);});
+    await Store.init();
+  }
+  const pillEl=$('#conn');
+  if(standalone){pillEl.textContent='Live · secure';pillEl.className='conn ok';pillEl.title='Signed in. Changes save to the company database and appear for everyone.';}
+  else if(Store.mode==='shared'){pillEl.textContent='Live · shared';pillEl.className='conn ok';pillEl.title='Changes are saved to the shared database and appear for everyone.';}
+  else{pillEl.textContent='This device only';pillEl.className='conn local';pillEl.title='Not connected to the shared database.';}
+  if(!standalone&&Store.me&&Store.me.avatarUrl){$('#me').innerHTML=`<img src="${esc(Store.me.avatarUrl)}" alt=""><span>${esc(Store.me.name||'')}</span>`;}
+  const firsts={config:false,archive:false,clients:false,jobs:false};
+  const readyTimer=setTimeout(()=>{if(!D.ready){status('The database is slow to answer; showing what has loaded.');finish();}},30000);
+  function finish(){if(D.ready)return;D.ready=true;clearTimeout(readyTimer);rebuild();D.applyCfg();
+    const fwSaved=(()=>{try{return localStorage.getItem('pp-fw');}catch(e){return null;}})();
+    if(!location.hash&&fwSaved&&(innerWidth<700||Store.role==='field'))location.hash='field';
+    route(false);
+    if(!standalone)setTimeout(()=>compact(false).catch(()=>{}),8000);}
+  const check=()=>{if(histDone&&Object.values(firsts).every(Boolean))finish();};
+  Store.watch('config',docs=>{for(const d of docs){if(d.id==='settings')D.savedCfg=d.data();if(d.id==='meta')D.meta={...d.data()};}D.applyCfg();firsts.config=true;check();if(D.ready)rerender();});
+  Store.watch('archive',docs=>{D.arch=docs.map(d=>d.data()).sort((a,b)=>(a.seq||0)-(b.seq||0));firsts.archive=true;check();if(D.ready)rerender();});
+  for(const kind of ['clients','jobs'])Store.watch(kind,docs=>{const m=new Map();for(const d of docs)m.set(String(d.id),d.data());
+    if(D.ready&&kind==='jobs')notifyNew(D.live.jobs,m);
+    D.live[kind]=m;firsts[kind]=true;if(!standalone||kind!=='jobs'||true)status(`Loaded ${m.size.toLocaleString()} ${kind}…`);check();if(D.ready)rerender();});
+  await hist;histDone=true;D.applyCfg();status('Opening…');check();
+})();
+
+/* a toast when a job is newly dispatched to the person using the Field screen */
+function notifyNew(oldMap,newMap){
+  const me=fieldMe();if(!me)return;
+  for(const [k,j] of newMap){const o=oldMap.get(k)||D.jobs.get(k);if(j.fw===me&&j.status==='Dispatched'&&(!o||o.status!=='Dispatched'||o.fw!==me)){toast(`New job for you: ${j.cname} · ${j.type} · ${fmtD(j.start)}`,6000);}}
+}
+
+}
+</script>
+</body>
+</html>
